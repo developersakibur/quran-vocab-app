@@ -573,8 +573,11 @@
         const dashOffset = circumference * (1 - goal.percent / 100);
 
         if (compact) {
+          const isInteractive = typeof options.onClick === 'function';
+          const tag = isInteractive ? 'button' : 'div';
+          const extraAttr = isInteractive ? 'type="button" class="study-coverage-strip study-coverage-strip-btn"' : 'class="study-coverage-strip"';
           mountEl.innerHTML = `
-            <div class="study-coverage-strip" aria-label="কুরআন বোঝার অগ্রগতি ও দৈনিক লক্ষ্য">
+            <${tag} ${extraAttr} aria-label="কুরআন বোঝার অগ্রগতি ও দৈনিক লক্ষ্য">
               <div class="study-coverage-strip-left">
                 <div class="study-coverage-strip-title">
                   কুরআনের <strong class="tabular-nums">${pctStr}%</strong> শব্দ আপনার জানা
@@ -588,8 +591,12 @@
                   আজ: ${toBn(goal.todayCount)}/${toBn(goal.target)}
                 </span>
               </div>
-            </div>
+            </${tag}>
           `;
+          if (isInteractive) {
+            const btn = mountEl.querySelector('.study-coverage-strip-btn');
+            if (btn) btn.onclick = () => options.onClick();
+          }
           return;
         }
 
@@ -746,7 +753,7 @@
               type="text"
               class="study-search-input"
               id="global-search-input"
-              placeholder="বাংলা অর্থ, আরবি শব্দ, মূল অক্ষর (رحم) বা আয়াত (২:২৫৫) লিখুন…"
+              placeholder="অর্থ, আরবি শব্দ, রুট বা ২:২৫৫ লিখুন…"
               value="${escapeHtml(searchViewState.query)}"
               autocomplete="off"
               aria-label="পূর্ণ কুরআনে শব্দ, অর্থ বা মূল অক্ষর খুঁজুন"
@@ -764,9 +771,10 @@
           </div>
 
           <div class="study-quick-chips" aria-label="জনপ্রিয় অনুসন্ধান">
-            ${['দয়া', 'ক্ষমা', 'জান্নাত', 'আল্লাহ', 'ر ح م', 'ع ل م', '২:২৫৫'].map((chip) => `
-              <button type="button" class="study-quick-chip" data-quick-q="${escapeHtml(chip)}">${escapeHtml(chip)}</button>
-            `).join('')}
+            ${['দয়া', 'ক্ষমা', 'জান্নাত', 'আল্লাহ', 'ر ح م', 'ع ل م', '২:২৫৫'].map((chip) => {
+              const isAr = /[\u0600-\u06FF]/.test(chip);
+              return `<button type="button" class="study-quick-chip"${isAr ? ' dir="rtl" lang="ar"' : ''} data-quick-q="${escapeHtml(chip)}">${escapeHtml(chip)}</button>`;
+            }).join('')}
           </div>
         </div>
 
@@ -825,7 +833,7 @@
           <div class="study-empty-card">
             <div class="study-empty-title">পূর্ণ কুরআনের ১৯,১২৩টি ইউনিক শব্দ খুঁজুন</div>
             <p class="study-empty-desc">
-              বাংলা অর্থ (যেমন: <strong>ক্ষমা</strong>, <strong>দয়া</strong>), আরবি শব্দ (যেমন: <strong>الرحيم</strong>), মূল অক্ষর (যেমন: <strong>ر ح م</strong>) অথবা সরাসরি <strong>২:২৫৫</strong> লিখে মুহূর্তেই খুঁজে নিন।
+              বাংলা অর্থ (যেমন: <strong>ক্ষমা</strong>, <strong>দয়া</strong>), আরবি শব্দ (যেমন: <strong dir="rtl" lang="ar">الرحيم</strong>), মূল অক্ষর (যেমন: <strong dir="rtl" lang="ar">ر ح م</strong>) অথবা সরাসরি <strong>২:২৫৫</strong> লিখে মুহূর্তেই খুঁজে নিন।
             </p>
           </div>
         `;
@@ -1139,7 +1147,7 @@
                 type="text"
                 class="study-search-input"
                 id="root-search-input"
-                placeholder="মূল অক্ষর (যেমন: رحم বা ر ح م) বা বাংলা অর্থ খুঁজুন…"
+                placeholder="রুট বা বাংলা অর্থ খুঁজুন (যেমন: رحم, দয়া)…"
                 value="${escapeHtml(rootViewState.query)}"
                 autocomplete="off"
                 aria-label="মূল অক্ষর খুঁজুন"
@@ -1438,9 +1446,12 @@
         ensureDOM();
 
         // Show custom side scrollbar for Surahs with 12+ ayahs (especially long surahs like Al-Baqarah)
+        const viewAyahsEl = document.getElementById('view-ayahs');
         if (totalAyahs >= 12) {
           isVisible = true;
           rootEl.classList.add('visible');
+          rootEl.setAttribute('aria-hidden', 'false');
+          if (viewAyahsEl) viewAyahsEl.classList.add('has-side-scrubber');
           rootEl._updateVisualPosition(1, false);
         } else {
           this.hide();
@@ -1458,8 +1469,11 @@
       hide() {
         isVisible = false;
         isDragging = false;
+        const viewAyahsEl = document.getElementById('view-ayahs');
+        if (viewAyahsEl) viewAyahsEl.classList.remove('has-side-scrubber');
         if (rootEl) {
           rootEl.classList.remove('visible', 'dragging');
+          rootEl.setAttribute('aria-hidden', 'true');
           if (bubbleEl) bubbleEl.classList.remove('visible');
         }
       }

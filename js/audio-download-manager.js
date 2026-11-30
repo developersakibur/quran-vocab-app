@@ -1226,12 +1226,7 @@
     }
 
     const id = makeTaskId(type, sNum);
-    const willWaitInQueue = !canStartTaskType(activeTasks, type);
     queue.push({ id, type, surah: sNum, mode: mode || 'single' });
-
-    if (willWaitInQueue && (mode || 'single') === 'single') {
-      showToastSafe(`সূরা ${getSurahName(sNum)} ডাউনলোড কিউতে যুক্ত হয়েছে`, 'info');
-    }
 
     pumpQueue();
     patchSurahRow(type, sNum);
@@ -1250,7 +1245,6 @@
       patchAllQueuedRows();
       renderOverviewAndActiveBar(true);
       patchTabActionButtons();
-      showToastSafe(`সূরা ${getSurahName(surahNum)} কিউ থেকে সরানো হয়েছে`, 'info');
       return true;
     }
     return false;
@@ -1270,19 +1264,11 @@
       state.controller.abort();
     } catch (e) {}
 
-    const hadWaitingForSameType = queue.some((t) => t.type === type);
     patchSurahRow(type, surahNum);
     pumpQueue();
     patchAllQueuedRows();
     renderOverviewAndActiveBar(true);
     patchTabActionButtons();
-
-    if (showFeedback) {
-      const msg = hadWaitingForSameType
-        ? `সূরা ${getSurahName(surahNum)} থামানো হয়েছে — পরবর্তী সূরা শুরু হচ্ছে`
-        : `সূরা ${getSurahName(surahNum)}-এর ডাউনলোড থামানো হয়েছে`;
-      showToastSafe(msg, 'info');
-    }
     return true;
   }
 
@@ -1332,9 +1318,6 @@
     patchAllQueuedRows();
     renderOverviewAndActiveBar(true);
     patchTabActionButtons();
-    if (stoppedSomething) {
-      showToastSafe('ডাউনলোড বিরতি দেওয়া হয়েছে।', 'info');
-    }
     return stoppedSomething;
   }
 

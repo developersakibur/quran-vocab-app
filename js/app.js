@@ -464,8 +464,6 @@
           try { navigator.vibrate(35); } catch (err) {}
         }
 
-        showToast('শব্দের উচ্চারণ বাজছে', 1200);
-
         setTimeout(() => {
           if (currentPlayingBtn !== element) {
             element.classList.remove('playing');
@@ -873,7 +871,6 @@
           recitation.loop.enabled = false;
           recitation.loop.repeatLimit = 1;
           recitation.loop.completedLoops = 0;
-          showToast('আয়াত পুনরাবৃত্তি বন্ধ', 1200);
         } else {
           recitation.loop.enabled = true;
           recitation.loop.mode = 'ayah';
@@ -881,15 +878,14 @@
           recitation.loop.endAyah = curAyah;
           recitation.loop.repeatLimit = nextLimit;
           recitation.loop.completedLoops = 0;
-          const label = nextLimit === 0 ? 'অবিরাম (∞)' : `${toBnNumber(nextLimit)} বার`;
-          showToast(`আয়াত ${toBnNumber(curAyah)} পুনরাবৃত্তি: ${label}`, 1500);
         }
         syncRecitationLoopUI();
       };
     }
 
     if (rangeBtn && rangePopover) {
-      rangeBtn.onclick = () => {
+      rangeBtn.onclick = (e) => {
+        e.stopPropagation();
         const isOpen = rangePopover.style.display !== 'none';
         if (isOpen) {
           rangePopover.style.display = 'none';
@@ -909,6 +905,13 @@
         }
         rangePopover.style.display = 'block';
       };
+
+      document.addEventListener('click', (e) => {
+        if (rangePopover.style.display === 'none') return;
+        if (!rangePopover.contains(e.target) && !rangeBtn.contains(e.target)) {
+          rangePopover.style.display = 'none';
+        }
+      });
     }
 
     if (rangeApplyBtn) {
@@ -939,7 +942,6 @@
         }
         if (rangePopover) rangePopover.style.display = 'none';
         syncRecitationLoopUI();
-        showToast(`আয়াত ${toBnNumber(startVal)}–${toBnNumber(endVal)} লুপ চালু হয়েছে`, 1800);
       };
     }
 
@@ -949,7 +951,6 @@
         recitation.loop.completedLoops = 0;
         if (rangePopover) rangePopover.style.display = 'none';
         syncRecitationLoopUI();
-        showToast('আয়াত লুপ বন্ধ করা হয়েছে', 1200);
       };
     }
 
@@ -959,9 +960,6 @@
       if (recitation.autoScroll) {
         recitation.lastAutoScrollAt = 0;
         scrollToActiveRecitationTarget(true);
-        showToast('অটো-স্ক্রোল চালু', 1000);
-      } else {
-        showToast('অটো-স্ক্রোল বন্ধ', 1000);
       }
     };
     syncAutoScrollBtnUI();
@@ -1022,7 +1020,6 @@
         const pill = recitation.barEl.querySelector('#player-live-word-pill');
         if (pill) pill.style.display = 'none';
       }
-      showToast('সূরা তিলাওয়াত সমাপ্ত হয়েছে', 2000);
     };
 
     recitation.audio.onerror = (e) => {
@@ -1134,7 +1131,6 @@
           }
         } else {
           recitation.loop.enabled = false;
-          showToast('আয়াত রেঞ্জ লুপ সম্পন্ন হয়েছে', 1600);
         }
         syncRecitationLoopUI();
       }
@@ -1288,6 +1284,7 @@
   async function startSurahRecitation(surahNumber, startAyahNumber = 1) {
     const bar = ensureRecitationPlayerBar();
     bar.classList.add('visible');
+    document.body.classList.add('recitation-player-open');
 
     // Pause individual word audio if playing
     if (audioPlayer && !audioPlayer.paused) {
@@ -1353,7 +1350,6 @@
       if (recitation.autoScroll && state.currentView === 'ayahs') {
         scrollToActiveRecitationTarget(true);
       }
-      showToast('তিলাওয়াত শুরু হয়েছে', 1200);
 
     } catch (err) {
       console.warn('[Recitation] Play error:', err);
@@ -1381,7 +1377,6 @@
       }
       stopRecitationSyncLoop();
       updatePlayBtnState();
-      showToast('তিলাওয়াত স্থগিত করা হয়েছে', 1000);
     } else {
       recitation.audio.play().then(() => {
         recitation.isPlaying = true;
@@ -1391,7 +1386,6 @@
         }
         updatePlayBtnState();
         startRecitationSyncLoop();
-        showToast('তিলাওয়াত চলছে', 1000);
       }).catch((err) => {
         console.warn('Resume error:', err);
       });
@@ -1444,7 +1438,10 @@
     clearKaraokeHighlights();
     if (recitation.barEl) {
       recitation.barEl.classList.remove('visible');
+      const rangePopover = recitation.barEl.querySelector('#player-range-popover');
+      if (rangePopover) rangePopover.style.display = 'none';
     }
+    document.body.classList.remove('recitation-player-open');
   }
 
   // State
@@ -1714,18 +1711,23 @@
       window.QuranStudyFeatures.sideScrubber.hide();
     }
 
-    // Pause recitation if leaving ayahs view
-    if (state.currentView !== 'ayahs' && typeof recitation !== 'undefined' && recitation.isPlaying) {
-      recitation.audio.pause();
-      recitation.isPlaying = false;
-      if (window.ReadingHistory && typeof window.ReadingHistory.setAudioPlaying === 'function') {
-        window.ReadingHistory.setAudioPlaying(false);
+    // Pause & hide recitation player whenever leaving ayahs view (even if already paused)
+    if (state.currentView !== 'ayahs' && typeof recitation !== 'undefined') {
+      if (recitation.isPlaying) {
+        recitation.audio.pause();
+        recitation.isPlaying = false;
+        if (window.ReadingHistory && typeof window.ReadingHistory.setAudioPlaying === 'function') {
+          window.ReadingHistory.setAudioPlaying(false);
+        }
+        updatePlayBtnState();
+        clearKaraokeHighlights();
       }
-      updatePlayBtnState();
-      clearKaraokeHighlights();
       if (recitation.barEl) {
         recitation.barEl.classList.remove('visible');
+        const rangePopover = recitation.barEl.querySelector('#player-range-popover');
+        if (rangePopover) rangePopover.style.display = 'none';
       }
+      document.body.classList.remove('recitation-player-open');
     }
 
     const backBtn = document.getElementById('topbar-back-btn');
@@ -1798,7 +1800,7 @@
       case 'roots':
         if (backBtn) backBtn.style.display = 'grid';
         if (titleEl) titleEl.textContent = 'মূল অক্ষর অভিধান';
-        if (eyebrowEl) eyebrowEl.textContent = '১,৬৫১টি আরবি রুট ও ক্রিয়ার রূপ';
+        if (eyebrowEl) eyebrowEl.textContent = 'কুরআনিক আরবি রুট ও ক্রিয়ার রূপ';
         document.getElementById('view-roots').classList.add('active');
         renderRootExplorerPageView();
         break;
@@ -1857,7 +1859,10 @@
     // Mount compact Live Quran Coverage % & Daily Goal strip
     const covMount = document.getElementById('surah-coverage-strip-mount');
     if (covMount && window.QuranStudyFeatures && typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget === 'function') {
-      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, { compact: true });
+      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, {
+        compact: true,
+        onClick: () => navigateTo('practice')
+      });
     }
 
     function syncDirectoryModeUI() {
@@ -2235,9 +2240,9 @@
           <span class="surah-hero-arabic" aria-hidden="true">${surahMeta.name_arabic}</span>
         </div>
         <div class="surah-hero-actions">
-          <button type="button" class="surah-recitation-cta" id="cta-recitation-surah">
+          <button type="button" class="surah-recitation-cta" id="cta-recitation-surah" aria-label="তিলাওয়াত শুনুন">
             <span class="icon">${Icons.play}</span>
-            <span>তিলাওয়াত শুনুন</span>
+            <span>তিলাওয়াত</span>
           </button>
           <button type="button" class="surah-practice-cta" id="cta-practice-surah">
             <span class="icon">${Icons.target}</span>
@@ -2279,9 +2284,6 @@
           if (state.hideMeaningsMode) {
             container.querySelectorAll('.word-token.meaning-revealed').forEach((el) => el.classList.remove('meaning-revealed'));
             container.querySelectorAll('.ayah-translation-box.translation-revealed').forEach((el) => el.classList.remove('translation-revealed'));
-            showToast('অর্থ লুকানো হয়েছে — শব্দে ট্যাপ করলে অর্থ দেখা যাবে', 1800);
-          } else {
-            showToast('সব বাংলা অর্থ দেখানো হচ্ছে', 1200);
           }
           syncHideMeaningsBtnUI();
         };
@@ -2841,7 +2843,7 @@
       </div>
       <div class="word-pills-row">
         <span class="pill-badge ${pillClass}">${typeLabel}</span>
-        ${word.root ? `<span class="pill-badge root" id="pill-root-jump"><span class="icon">${Icons.layers}</span> মূল বর্ণ: ${word.root.split('').join(' - ')}</span>` : ''}
+        ${word.root ? `<span class="pill-badge root" id="pill-root-jump"><span class="icon">${Icons.layers}</span> মূল বর্ণ: <span dir="rtl" lang="ar">${word.root.split('').join(' - ')}</span></span>` : ''}
         <span class="pill-badge"><span class="icon">${Icons.book}</span> অবস্থান: আয়াত ${toBnNumber(word.ayah)}, শব্দ ${toBnNumber(word.position)}</span>
       </div>
       <div class="word-hero-counters" role="group" aria-label="কুরআনে শব্দের পরিসংখ্যান">

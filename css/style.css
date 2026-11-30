@@ -1851,18 +1851,21 @@ button { font-family: inherit; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   height: 38px;
+  min-width: 0;
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-family: var(--font-bangla);
-  font-size: 0.8rem;
+  font-size: 0.77rem;
   font-weight: 600;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 10px;
   border: 1px solid hsl(var(--color-primary-h) 40% 78%);
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: transform var(--transition-fast), background var(--transition-fast);
 }
 .surah-practice-cta:hover {
@@ -1875,8 +1878,9 @@ button { font-family: inherit; }
   border-color: hsl(var(--color-primary-h) 35% 30%);
 }
 .surah-practice-cta .icon {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3891,18 +3895,21 @@ body.overlay-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   height: 38px;
+  min-width: 0;
   background: var(--color-primary);
   color: var(--text-on-primary);
   font-family: var(--font-bangla);
-  font-size: 0.8rem;
+  font-size: 0.77rem;
   font-weight: 600;
-  padding: 0 12px;
+  padding: 0 8px;
   border-radius: 10px;
   border: none;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 2px 8px hsl(var(--color-primary-h) 65% 22% / 0.25);
   transition: transform var(--transition-fast), opacity var(--transition-fast);
 }
@@ -3921,8 +3928,9 @@ body.overlay-open {
 }
 
 .surah-recitation-cta .icon {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3930,8 +3938,8 @@ body.overlay-open {
 
 .surah-hero-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   width: 100%;
 }
 
@@ -3941,16 +3949,17 @@ body.overlay-open {
   bottom: calc(var(--bottom-nav-height, 56px) + 10px);
   left: 50%;
   transform: translateX(-50%) translateY(120%);
-  width: calc(100% - 24px);
-  max-width: 620px;
+  width: calc(100% - 20px);
+  max-width: 600px;
+  box-sizing: border-box;
   background: var(--bg-surface);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-subtle);
   border-top: 2px solid var(--color-primary);
   border-radius: 18px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.15);
-  padding: 10px 14px 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.12);
+  padding: 10px 12px 11px;
   z-index: 60;
   opacity: 0;
   pointer-events: none;
@@ -3958,6 +3967,7 @@ body.overlay-open {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow: hidden;
 }
 
 [data-theme='dark'] .recitation-player-bar {
@@ -4109,52 +4119,56 @@ body.overlay-open {
   cursor: pointer;
 }
 
-/* Controls Row — Symmetric Left Speed, Center Transport, Right Auto-Scroll */
+/* Controls Row — Symmetric 3-Zone Grid: Left (Speed+Loop), Center (Transport), Right (Range+AutoScroll) */
 .player-controls-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
   margin-top: 2px;
+  width: 100%;
 }
 
 .player-transport-center {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 8px;
 }
 
 .player-speed-btn {
   font-family: var(--font-bangla);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   height: 34px;
-  min-width: 44px;
-  padding: 0 8px;
+  min-width: 36px;
+  padding: 0 6px;
   background: var(--bg-muted);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: 9px;
   color: var(--text-primary);
   cursor: pointer;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: all var(--transition-fast);
 }
 
 .player-autoscroll-btn {
   height: 34px;
-  min-width: 44px;
-  padding: 0 8px;
+  min-width: 34px;
+  padding: 0 7px;
   background: var(--bg-muted);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: 9px;
   color: var(--text-secondary);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: all var(--transition-fast);
 }
 
@@ -4162,13 +4176,13 @@ body.overlay-open {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .player-autoscroll-btn .icon svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   display: block;
 }
 
@@ -4188,13 +4202,14 @@ body.overlay-open {
   background: transparent;
   border: none;
   color: var(--text-primary);
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: transform var(--transition-fast);
 }
 
@@ -4207,28 +4222,29 @@ body.overlay-open {
 }
 
 .player-nav-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 .player-play-btn {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--color-primary), hsl(var(--color-primary-h) 75% 32%));
   color: #ffffff;
   border: none;
-  box-shadow: 0 4px 14px hsl(var(--color-primary-h) 65% 30% / 0.4);
+  box-shadow: 0 4px 14px hsl(var(--color-primary-h) 65% 30% / 0.35);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .player-play-btn:hover {
-  transform: scale(1.06);
-  box-shadow: 0 6px 18px hsl(var(--color-primary-h) 65% 30% / 0.5);
+  transform: scale(1.05);
+  box-shadow: 0 6px 18px hsl(var(--color-primary-h) 65% 30% / 0.45);
 }
 
 .player-play-btn:active {
@@ -4238,12 +4254,12 @@ body.overlay-open {
 .player-play-btn.playing {
   background: linear-gradient(135deg, hsl(43 96% 48%), hsl(38 92% 42%));
   color: #1a1a1a;
-  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.45);
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.4);
 }
 
 .player-play-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 /* Word Token Karaoke Highlighting — Theme-Aligned Emerald & Soft Theme Ash, Instant, Zero Animation */
@@ -10187,32 +10203,41 @@ button.practice-engine-card {
 /* ---- 1. Directory Switcher, Quick-Jump & 30-Juz List ---- */
 .directory-switcher-row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   padding: 0 var(--space-4) var(--space-2);
 }
 
 .directory-mode-tabs {
   flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  padding: 4px;
+  padding: 3px;
+  height: 44px;
+  box-sizing: border-box;
   background: var(--bg-muted);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
 .dir-mode-tab {
-  min-height: 40px;
-  padding: 8px 10px;
+  height: 100%;
+  min-height: 36px;
+  padding: 0 10px;
   border: 0;
   border-radius: calc(var(--radius-md) - 4px);
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-bangla);
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 }
@@ -10228,14 +10253,16 @@ button.practice-engine-card {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 48px;
-  padding: 0 14px;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 13px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--color-primary);
   font-family: var(--font-bangla);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -10469,15 +10496,30 @@ button.practice-engine-card {
 }
 
 .study-coverage-strip {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 9px 12px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   margin-bottom: 2px;
+  text-align: left;
+}
+
+.study-coverage-strip-btn {
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.study-coverage-strip-btn:hover {
+  border-color: var(--color-primary);
+}
+
+.study-coverage-strip-btn:active {
+  transform: scale(0.99);
 }
 
 .study-coverage-strip-left {
@@ -11202,32 +11244,58 @@ button.practice-engine-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 8px 13px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  gap: 5px;
+  height: 38px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-muted);
+  color: var(--text-primary);
   font-family: var(--font-bangla);
-  font-size: 0.84rem;
-  font-weight: 700;
+  font-size: 0.77rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.surah-hide-meanings-cta:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.surah-hide-meanings-cta:active {
+  transform: scale(0.96);
 }
 
 .surah-hide-meanings-cta .icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .surah-hide-meanings-cta.active {
-  background: #ffffff;
-  border-color: #ffffff;
-  color: var(--color-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--text-on-primary);
+}
+
+[data-theme='dark'] .surah-hide-meanings-cta {
+  background: hsl(160 16% 18%);
+  border-color: hsl(160 16% 28%);
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .surah-hide-meanings-cta.active {
+  background: hsl(154 70% 28%);
+  border-color: hsl(154 70% 36%);
+  color: #ffffff;
 }
 
 #view-ayahs.hide-meanings-mode .word-token:not(.meaning-revealed) .word-token-bn {
@@ -11389,24 +11457,35 @@ button.practice-engine-card {
 .player-right-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
+}
+
+.player-left-tools {
+  justify-content: flex-start;
+}
+
+.player-right-tools {
+  justify-content: flex-end;
 }
 
 .player-loop-btn,
 .player-range-btn {
-  min-width: 38px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  background: var(--bg-muted);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-bangla);
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
@@ -11420,51 +11499,55 @@ button.practice-engine-card {
 
 .player-range-btn .icon,
 .player-range-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
+  display: block;
 }
 
 .player-loop-status-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  border-radius: 6px;
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-family: var(--font-bangla);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .player-range-popover {
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  border-radius: var(--radius-sm);
+  padding: 10px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
   background: var(--bg-canvas);
   border: 1px solid var(--border-subtle);
 }
 
 .player-range-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .player-range-field {
-  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-family: var(--font-bangla);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-secondary);
 }
 
 .player-range-field input,
 .player-range-select {
   width: 100%;
+  min-width: 0;
   min-height: 36px;
   padding: 6px 8px;
   border-radius: 8px;
@@ -11474,6 +11557,11 @@ button.practice-engine-card {
   font-family: var(--font-bangla);
   font-size: 0.84rem;
   font-weight: 700;
+  box-sizing: border-box;
+}
+
+.player-range-field input {
+  text-align: center;
 }
 
 .player-range-sep {
@@ -11484,7 +11572,7 @@ button.practice-engine-card {
 
 .player-range-select {
   width: auto;
-  min-width: 88px;
+  min-width: 82px;
 }
 
 .player-range-actions {
@@ -11495,10 +11583,10 @@ button.practice-engine-card {
 .player-range-apply-btn,
 .player-range-clear-btn {
   flex: 1;
-  min-height: 38px;
+  min-height: 36px;
   border-radius: 8px;
   font-family: var(--font-bangla);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -11515,19 +11603,27 @@ button.practice-engine-card {
   color: var(--text-secondary);
 }
 
+body.recitation-player-open #view-ayahs .ayahs-container {
+  padding-bottom: 224px;
+}
+
 /* ---- 8. Custom Draggable Side Ayah Scrubber (Long Surahs like Al-Baqarah) ---- */
 .ayah-side-scrubber {
   position: fixed;
-  top: 86px;
-  bottom: 92px;
-  right: max(4px, calc((100vw - 600px) / 2 - 20px));
+  top: 78px;
+  bottom: 84px;
+  right: max(3px, calc((100vw - 600px) / 2 - 22px));
   z-index: 42;
   display: flex;
   align-items: flex-start;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 180ms ease, visibility 180ms ease;
+  transition: opacity 180ms ease, visibility 180ms ease, bottom 220ms ease;
+}
+
+body.recitation-player-open .ayah-side-scrubber {
+  bottom: 204px;
 }
 
 .ayah-side-scrubber.visible {
@@ -11537,7 +11633,7 @@ button.practice-engine-card {
 
 .ayah-scrubber-rail {
   position: relative;
-  width: 30px;
+  width: 24px;
   height: 100%;
   pointer-events: auto;
   touch-action: none;
@@ -11551,27 +11647,27 @@ button.practice-engine-card {
   position: absolute;
   top: 6px;
   bottom: 6px;
-  width: 4px;
+  width: 3px;
   border-radius: 999px;
-  background: hsl(var(--color-primary-h) 25% 50% / 0.2);
+  background: hsl(var(--color-primary-h) 25% 50% / 0.18);
   transition: width 150ms ease, background 150ms ease;
 }
 
 .ayah-side-scrubber.dragging .ayah-scrubber-track,
 .ayah-scrubber-rail:hover .ayah-scrubber-track {
-  width: 6px;
-  background: hsl(var(--color-primary-h) 38% 45% / 0.32);
+  width: 5px;
+  background: hsl(var(--color-primary-h) 38% 45% / 0.3);
 }
 
 .ayah-scrubber-thumb {
   position: absolute;
   top: 0;
-  width: 22px;
-  height: 44px;
+  width: 17px;
+  height: 36px;
   border-radius: 999px;
   background: var(--color-primary);
   border: 2px solid var(--bg-surface);
-  box-shadow: 0 2px 10px hsl(200 20% 10% / 0.22);
+  box-shadow: 0 2px 8px hsl(200 20% 10% / 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11580,15 +11676,15 @@ button.practice-engine-card {
 }
 
 .ayah-side-scrubber.dragging .ayah-scrubber-thumb {
-  width: 26px;
+  width: 22px;
   background: var(--color-primary-strong);
 }
 
 .ayah-scrubber-grip {
-  width: 8px;
-  height: 14px;
-  border-top: 2px solid rgba(255, 255, 255, 0.85);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+  width: 6px;
+  height: 11px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.85);
   position: relative;
 }
 
@@ -11597,21 +11693,21 @@ button.practice-engine-card {
   position: absolute;
   left: 0;
   right: 0;
-  top: 4px;
-  height: 2px;
+  top: 3.5px;
+  height: 1.5px;
   background: rgba(255, 255, 255, 0.85);
 }
 
 .ayah-scrubber-bubble {
   position: absolute;
-  right: 36px;
-  top: 4px;
-  padding: 7px 12px;
+  right: 30px;
+  top: 2px;
+  padding: 6px 11px;
   border-radius: var(--radius-sm);
   background: var(--color-primary);
   color: var(--text-on-primary);
   font-family: var(--font-bangla);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
   box-shadow: var(--shadow-raised);
@@ -11630,8 +11726,12 @@ button.practice-engine-card {
     right: 2px;
   }
 
-  #view-ayahs .ayahs-container {
-    padding-right: 22px;
+  #view-ayahs.has-side-scrubber .surah-hero-banner {
+    margin-right: 26px;
+  }
+
+  #view-ayahs.has-side-scrubber .ayahs-container {
+    padding-right: 26px;
   }
 }
 
