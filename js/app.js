@@ -1861,7 +1861,8 @@
     if (covMount && window.QuranStudyFeatures && typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget === 'function') {
       window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, {
         compact: true,
-        onClick: () => navigateTo('practice')
+        onClick: () => navigateTo('practice'),
+        onLoginClick: () => navigateTo('account')
       });
     }
 
@@ -3329,31 +3330,16 @@
       ? window.SmartFlashcardEngine.summarizeLearnedWords(progressMap)
       : { totalLearned: 0, unreviewedNewCount: 0, hardCount: 0, mediumCount: 0, easyCount: 0 };
 
-    const surahLabel = state.practiceSurah
-      ? `নির্বাচিত সূরা: ${toBnNumber(state.practiceSurah)}`
-      : 'সকল সূরা ও ফ্রিকোয়েন্সি গ্রুপ';
+    const flashcardDesc = learnedSummary.totalLearned > 0
+      ? `${formatBnInt(learnedSummary.totalLearned)}টি শেখা শব্দ রিভিশন করুন`
+      : 'শেখা শব্দগুলো ১০টি করে রিভিশন করুন';
 
-    const flashcardMeta = learnedSummary.totalLearned > 0
-      ? `মোট ${formatBnInt(learnedSummary.totalLearned)}টি শেখা শব্দ${learnedSummary.unreviewedNewCount > 0 ? ` · ${formatBnInt(learnedSummary.unreviewedNewCount)}টি নতুন` : ' · ১০টি করে স্মার্ট রিভিশন'}`
-      : 'আয়াত বা বহুনির্বাচনী কুইজ সম্পন্ন করলেই চালু হবে';
-
-    const weakMeta = weakList.length > 0
-      ? `${formatBnInt(weakList.length)}টি শব্দ বাকি · MCQ অনুশীলন`
-      : 'কোনো দুর্বল শব্দ নেই · সব ঠিক আছে';
+    const weakDesc = weakList.length > 0
+      ? `${formatBnInt(weakList.length)}টি ভুল শব্দ আবার ঝালিয়ে নিন`
+      : 'ভুল ও কঠিন শব্দগুলো ঝালিয়ে নিন';
 
     container.innerHTML = `
       <div id="practice-coverage-mount"></div>
-
-      <div class="detail-card practice-scope-bar">
-        <div>
-          <div class="practice-scope-label">অনুশীলন পরিসর</div>
-          <div class="practice-scope-value">${surahLabel}</div>
-        </div>
-        <button type="button" id="btn-goto-account-progress" class="btn-ayah-context-audio">
-          <span class="icon">${Icons.user}</span>
-          <span>প্রগ্রেস দেখুন</span>
-        </button>
-      </div>
 
       <div class="practice-hub-grid" id="practice-hub-grid">
         <!-- Engine 1: Ayah Word Quiz -->
@@ -3361,8 +3347,7 @@
           <div class="engine-icon-wrap engine-icon-ayah"><span class="icon">${Icons.book}</span></div>
           <div class="engine-info">
             <h3>আয়াত শব্দ কুইজ</h3>
-            <p>সূরা ও আয়াত ধরে ধাপে ধাপে শব্দের অর্থ অনুশীলন ও আনলক করুন।</p>
-            <div class="engine-meta-line tabular-nums">১১৪টি সূরা · আয়াতভিত্তিক রোডম্যাপ</div>
+            <p>সূরা ও আয়াত ধরে ধাপে ধাপে শব্দ শিখুন</p>
           </div>
         </button>
 
@@ -3371,8 +3356,7 @@
           <div class="engine-icon-wrap engine-icon-2"><span class="icon">${Icons.target}</span></div>
           <div class="engine-info">
             <h3>বহুনির্বাচনী কুইজ</h3>
-            <p>${state.practiceSurah ? 'অপশন থেকে সঠিক বাংলা অর্থ চিহ্নিত করুন।' : '১০টি ফ্রিকোয়েন্সি গ্রুপ ও ১০-শব্দের ধাপে পূর্ণ কুরআন অনুশীলন করুন।'}</p>
-            <div class="engine-meta-line tabular-nums">ফ্রিকোয়েন্সি গ্রুপ · ১০-শব্দের ধাপ</div>
+            <p>সঠিক বাংলা অর্থ বেছে নিয়ে অনুশীলন করুন</p>
           </div>
         </button>
 
@@ -3381,8 +3365,7 @@
           <div class="engine-icon-wrap engine-icon-listening"><span class="icon">${Icons.headphones || Icons.speaker}</span></div>
           <div class="engine-info">
             <h3>লিসেনিং কুইজ</h3>
-            <p>আরবি না দেখে শুধু শব্দের উচ্চারণ শুনে সঠিক বাংলা অর্থ বাছাই করুন।</p>
-            <div class="engine-meta-line tabular-nums">শুনে চেনার অনুশীলন · ০.৭৫x ধীর গতিসহ</div>
+            <p>উচ্চারণ শুনে সঠিক বাংলা অর্থ চিনুন</p>
           </div>
         </button>
 
@@ -3391,8 +3374,7 @@
           <div class="engine-icon-wrap engine-icon-3"><span class="icon">${Icons.repeat}</span></div>
           <div class="engine-info">
             <h3>স্মার্ট ফ্ল্যাশকার্ড</h3>
-            <p>কুইজে শেখা সব শব্দ থেকে স্মার্টভাবে ১০টি করে কার্ড রিভিশন করুন।</p>
-            <div class="engine-meta-line tabular-nums">${flashcardMeta}</div>
+            <p>${flashcardDesc}</p>
           </div>
         </button>
 
@@ -3401,8 +3383,7 @@
           <div class="engine-icon-wrap engine-icon-4"><span class="icon">${Icons.warning}</span></div>
           <div class="engine-info">
             <h3>দুর্বল শব্দ</h3>
-            <p>কুইজ বা ফ্ল্যাশকার্ডে ভুল/কঠিন হওয়া শব্দগুলো বহুনির্বাচনী (MCQ) কুইজে ঝালিয়ে নিন।</p>
-            <div class="engine-meta-line tabular-nums">${weakMeta}</div>
+            <p>${weakDesc}</p>
           </div>
         </button>
 
@@ -3410,9 +3391,8 @@
         <button type="button" class="practice-engine-card" id="card-engine-roots">
           <div class="engine-icon-wrap engine-icon-roots"><span class="icon">${Icons.roots || Icons.layers}</span></div>
           <div class="engine-info">
-            <h3>মূল অক্ষর (রুট) অভিধান</h3>
-            <p>একই আরবি রুট থেকে তৈরি সব শব্দ, ক্রিয়ার ৬টি রূপ ও রুট কুইজ খেলুন।</p>
-            <div class="engine-meta-line tabular-nums">১,৬৫১টি কুরআনিক রুট · রুটভিত্তিক কুইজ</div>
+            <h3>মূল অক্ষর অভিধান</h3>
+            <p>একই আরবি রুটের সব শব্দ ও ক্রিয়া দেখুন</p>
           </div>
         </button>
       </div>
@@ -3420,12 +3400,16 @@
 
     const covMount = container.querySelector('#practice-coverage-mount');
     if (covMount && window.QuranStudyFeatures && typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget === 'function') {
-      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, { compact: false });
-    }
-
-    const gotoAccBtn = container.querySelector('#btn-goto-account-progress');
-    if (gotoAccBtn) {
-      gotoAccBtn.onclick = () => navigateTo('account');
+      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, {
+        compact: false,
+        onLoginClick: () => navigateTo('account'),
+        actionButton: {
+          id: 'btn-goto-account-progress',
+          label: 'প্রগ্রেস দেখুন',
+          icon: Icons.user,
+          onClick: () => navigateTo('account')
+        }
+      });
     }
 
     const ayahEngineCard = container.querySelector('#card-engine-ayah-select');
@@ -5051,14 +5035,7 @@
             </div>
           </div>
         </div>
-        <!-- Local Reading & Listening History Preview (Synced once signed in) -->
-        <div id="account-reading-history-mount"></div>
       `;
-
-      const guestHistoryMount = container.querySelector('#account-reading-history-mount');
-      if (guestHistoryMount) {
-        renderReadingHistorySection(guestHistoryMount, { isSignedIn: false });
-      }
 
       const tabSignIn = container.querySelector('#page-tab-signin');
       const tabSignUp = container.querySelector('#page-tab-signup');
@@ -5389,6 +5366,9 @@
         </div>
       </div>
 
+      <!-- 24-Hour Daily Goal Settings inside Account Dashboard -->
+      <div id="account-daily-goal-mount"></div>
+
       <!-- Daily Streak Calendar inside Account Dashboard -->
       <div id="account-streak-calendar-mount"></div>
 
@@ -5398,6 +5378,15 @@
       <!-- Reading & Listening History + Daily Study Time at the bottom of Account Dashboard -->
       <div id="account-reading-history-mount"></div>
     `;
+
+    const dailyGoalMount = container.querySelector('#account-daily-goal-mount');
+    if (dailyGoalMount && window.QuranStudyFeatures && typeof window.QuranStudyFeatures.renderAccountDailyGoalCard === 'function') {
+      window.QuranStudyFeatures.renderAccountDailyGoalCard(dailyGoalMount, {
+        onChange: () => {
+          refreshCoverageWidgets();
+        }
+      });
+    }
 
     const streakMount = container.querySelector('#account-streak-calendar-mount');
     if (streakMount) {
@@ -6639,8 +6628,12 @@
 
           // Source: 'flashcard' — Medium/Easy updates 4-tier rotation; Hard/Forgot demotes from Learned Words into Weak Words
           await QuranDB.recordSpacedRepetition(q.key, grade, q, { source: 'flashcard' });
-          if (window.QuranStudyFeatures && typeof window.QuranStudyFeatures.incrementTodayWordCount === 'function') {
-            window.QuranStudyFeatures.incrementTodayWordCount(1);
+          if (grade >= 3 && window.QuranStudyFeatures) {
+            if (typeof window.QuranStudyFeatures.recordDailyGoalWordNow === 'function') {
+              window.QuranStudyFeatures.recordDailyGoalWordNow(q.key);
+            } else if (typeof window.QuranStudyFeatures.incrementTodayWordCount === 'function') {
+              window.QuranStudyFeatures.incrementTodayWordCount(1, q.key);
+            }
           }
           currentIndex++;
           renderQuestion();
@@ -6673,16 +6666,17 @@
                 <span>শব্দটি শুনুন</span>
               </button>
               <button type="button" class="listening-slow-btn" id="drill-listening-slow" aria-label="ধীর গতিতে (০.৭৫x) শুনুন">
-                ০.৭৫x ধীর গতি
+                ০.৭৫x ধীর
               </button>
             </div>
 
-            <div class="listening-word-reveal" id="listening-word-reveal" style="display:none">
-              <div class="drill-arabic-word">${q.arabic}</div>
-              ${q.root ? `<div class="drill-word-root">মূল ধাতু: <strong>${q.root}</strong></div>` : ''}
+            <div class="listening-reveal-slot" id="listening-word-reveal" aria-live="polite">
+              <div class="listening-reveal-placeholder">শুনে সঠিক বাংলা অর্থ নির্বাচন করুন</div>
+              <div class="listening-reveal-content">
+                <div class="drill-arabic-word listening-reveal-arabic">${q.arabic}</div>
+                ${q.root ? `<div class="drill-word-root listening-reveal-root">মূল: <strong>${q.root}</strong></div>` : ''}
+              </div>
             </div>
-
-            <div class="drill-question-prompt">শুনে সঠিক বাংলা অর্থ নির্বাচন করুন</div>
           </div>
           <div class="options-grid" id="drill-options"></div>
         `;
@@ -6772,10 +6766,10 @@
           const allBtns = optionsGrid.querySelectorAll('.option-btn');
           allBtns.forEach((b) => (b.disabled = true));
 
-          // In Listening Quiz, reveal the hidden Arabic word & root immediately upon answering
+          // In Listening Quiz, reveal the Arabic word inside the fixed-height slot (0px layout shift)
           if (isListeningMode) {
             const revealBox = card.querySelector('#listening-word-reveal');
-            if (revealBox) revealBox.style.display = 'block';
+            if (revealBox) revealBox.classList.add('is-revealed');
           }
 
           const isCorrect = opt.key === q.key;
@@ -6792,6 +6786,13 @@
             const radio = btn.querySelector('.option-radio');
             if (radio) radio.innerHTML = Icons.checkCircle;
             await QuranDB.recordSpacedRepetition(q.key, 5, q, { source: recordSource });
+            if (window.QuranStudyFeatures) {
+              if (typeof window.QuranStudyFeatures.recordDailyGoalWordNow === 'function') {
+                window.QuranStudyFeatures.recordDailyGoalWordNow(q.key);
+              } else if (typeof window.QuranStudyFeatures.incrementTodayWordCount === 'function') {
+                window.QuranStudyFeatures.incrementTodayWordCount(1, q.key);
+              }
+            }
           } else {
             btn.classList.add('wrong');
             const radio = btn.querySelector('.option-radio');
@@ -6807,10 +6808,6 @@
 
             missedMcqWords.push(q);
             await QuranDB.recordSpacedRepetition(q.key, 1, q, { source: recordSource });
-          }
-
-          if (window.QuranStudyFeatures && typeof window.QuranStudyFeatures.incrementTodayWordCount === 'function') {
-            window.QuranStudyFeatures.incrementTodayWordCount(1);
           }
 
           setTimeout(() => {
@@ -7292,43 +7289,50 @@
       return;
     }
 
+    const isSearchOpen = Boolean(state.learnedQuery && state.learnedQuery.trim());
+
     container.innerHTML = `
       <div id="learned-coverage-mount"></div>
-      <div class="detail-card learned-summary-strip">
-        <div class="learned-summary-info">
-          <div class="learned-summary-meta tabular-nums">
-            <span>মোট শেখা: <strong>${formatBnInt(summary.totalLearned)}টি</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>নতুন: <strong>${formatBnInt(summary.unreviewedNewCount)}টি</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>মনে আছে: <strong>${formatBnInt(summary.easyCount)}টি</strong></span>
-          </div>
-          <div class="learned-summary-title">কুইজে আয়ত্তকৃত শব্দের রিভিশন তালিকা</div>
-        </div>
-        <button type="button" class="bookmarks-flash-cta" id="btn-learned-launch-flashcards">
-          <span class="icon">${Icons.repeat}</span>
-          <span>১০টি ফ্ল্যাশকার্ড</span>
-        </button>
-      </div>
 
       <div class="learned-controls-bar">
-        <div class="learned-search-wrap">
-          <span class="learned-search-icon" aria-hidden="true">${Icons.search}</span>
-          <input
-            type="text"
-            class="learned-search-input"
-            id="learned-search-input"
-            placeholder="শেখা শব্দ খুঁজুন (আরবী, বাংলা অর্থ বা সূরা:আয়াত)…"
-            value="${String(state.learnedQuery || '').replace(/"/g, '&quot;')}"
-            autocomplete="off"
-            aria-label="শেখা শব্দ খুঁজুন"
+        <div class="learned-action-bar" id="learned-action-bar">
+          <button type="button" class="learned-flash-cta" id="btn-learned-launch-flashcards">
+            <span class="icon" aria-hidden="true">${Icons.repeat}</span>
+            <span>১০টি ফ্ল্যাশকার্ড</span>
+          </button>
+          <button
+            type="button"
+            class="learned-search-toggle-btn ${isSearchOpen ? 'is-open' : ''}"
+            id="btn-learned-search-toggle"
+            aria-label="${isSearchOpen ? 'সার্চ বন্ধ করুন' : 'শেখা শব্দ খুঁজুন'}"
+            aria-expanded="${isSearchOpen ? 'true' : 'false'}"
+            aria-controls="learned-search-popover"
+            title="${isSearchOpen ? 'সার্চ বন্ধ করুন' : 'শব্দ খুঁজুন'}"
           >
+            <span class="icon" aria-hidden="true">${isSearchOpen ? Icons.close : Icons.search}</span>
+          </button>
+
+          <div class="learned-search-floating ${isSearchOpen ? 'is-open' : ''}" id="learned-search-popover" aria-hidden="${isSearchOpen ? 'false' : 'true'}">
+            <div class="learned-search-wrap">
+              <span class="learned-search-icon" aria-hidden="true">${Icons.search}</span>
+              <input
+                type="text"
+                class="learned-search-input"
+                id="learned-search-input"
+                placeholder="আরবী, বাংলা অর্থ বা সূরা:আয়াত লিখুন…"
+                value="${String(state.learnedQuery || '').replace(/"/g, '&quot;')}"
+                autocomplete="off"
+                aria-label="শেখা শব্দ খুঁজুন"
+              >
+            </div>
+          </div>
         </div>
+
         <div class="learned-filter-tabs" role="tablist" aria-label="রিভিশন অবস্থা ফিল্টার">
-          <button type="button" class="learned-filter-btn ${state.learnedFilter === 'all' ? 'active' : ''}" data-filter="all" role="tab" aria-selected="${state.learnedFilter === 'all'}">সব (${formatBnInt(summary.totalLearned)})</button>
-          <button type="button" class="learned-filter-btn ${state.learnedFilter === 'new' ? 'active' : ''}" data-filter="new" role="tab" aria-selected="${state.learnedFilter === 'new'}">নতুন (${formatBnInt(summary.unreviewedNewCount)})</button>
-          <button type="button" class="learned-filter-btn ${state.learnedFilter === 'review' ? 'active' : ''}" data-filter="review" role="tab" aria-selected="${state.learnedFilter === 'review'}">রিভিশন (${formatBnInt(summary.hardCount + summary.mediumCount)})</button>
-          <button type="button" class="learned-filter-btn ${state.learnedFilter === 'mastered' ? 'active' : ''}" data-filter="mastered" role="tab" aria-selected="${state.learnedFilter === 'mastered'}">মনে আছে (${formatBnInt(summary.easyCount)})</button>
+          <button type="button" class="learned-filter-btn tabular-nums ${state.learnedFilter === 'all' ? 'active' : ''}" data-filter="all" role="tab" aria-selected="${state.learnedFilter === 'all'}">সব (${formatBnInt(summary.totalLearned)})</button>
+          <button type="button" class="learned-filter-btn tabular-nums ${state.learnedFilter === 'new' ? 'active' : ''}" data-filter="new" role="tab" aria-selected="${state.learnedFilter === 'new'}">নতুন (${formatBnInt(summary.unreviewedNewCount)})</button>
+          <button type="button" class="learned-filter-btn tabular-nums ${state.learnedFilter === 'review' ? 'active' : ''}" data-filter="review" role="tab" aria-selected="${state.learnedFilter === 'review'}">রিভিশন (${formatBnInt(summary.hardCount + summary.mediumCount)})</button>
+          <button type="button" class="learned-filter-btn tabular-nums ${state.learnedFilter === 'mastered' ? 'active' : ''}" data-filter="mastered" role="tab" aria-selected="${state.learnedFilter === 'mastered'}">মনে আছে (${formatBnInt(summary.easyCount)})</button>
         </div>
       </div>
 
@@ -7453,12 +7457,57 @@
       tableMount.appendChild(tableWrap);
     }
 
+    const searchToggleBtn = container.querySelector('#btn-learned-search-toggle');
+    const searchPopover = container.querySelector('#learned-search-popover');
     const searchInput = container.querySelector('#learned-search-input');
+
+    function setLearnedSearchOpen(open, clearOnClose = false) {
+      if (searchPopover) {
+        searchPopover.classList.toggle('is-open', open);
+        searchPopover.setAttribute('aria-hidden', open ? 'false' : 'true');
+      }
+      if (searchToggleBtn) {
+        searchToggleBtn.classList.toggle('is-open', open);
+        searchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        searchToggleBtn.setAttribute('aria-label', open ? 'সার্চ বন্ধ করুন' : 'শেখা শব্দ খুঁজুন');
+        searchToggleBtn.setAttribute('title', open ? 'সার্চ বন্ধ করুন' : 'শব্দ খুঁজুন');
+        const iconSlot = searchToggleBtn.querySelector('.icon');
+        if (iconSlot) iconSlot.innerHTML = open ? Icons.close : Icons.search;
+      }
+      if (open && searchInput) {
+        setTimeout(() => {
+          searchInput.focus();
+          searchInput.select();
+        }, 40);
+      } else if (!open && clearOnClose && searchInput) {
+        if (state.learnedQuery) {
+          state.learnedQuery = '';
+          searchInput.value = '';
+          state.learnedVisibleLimit = 60;
+          drawLearnedTable();
+        }
+      }
+    }
+
+    if (searchToggleBtn) {
+      searchToggleBtn.onclick = (e) => {
+        e.stopPropagation();
+        const currentlyOpen = Boolean(searchPopover && searchPopover.classList.contains('is-open'));
+        setLearnedSearchOpen(!currentlyOpen, true);
+      };
+    }
+
     if (searchInput) {
       searchInput.oninput = (e) => {
         state.learnedQuery = e.target.value || '';
         state.learnedVisibleLimit = 60;
         drawLearnedTable();
+      };
+      searchInput.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setLearnedSearchOpen(false, true);
+        }
       };
     }
 
@@ -8148,10 +8197,36 @@
     handleHashRouting(false);
   }
 
+  function refreshCoverageWidgets() {
+    if (!window.QuranStudyFeatures || typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget !== 'function') return;
+    const surahCovMount = document.getElementById('surah-coverage-strip-mount');
+    if (surahCovMount) {
+      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(surahCovMount, {
+        compact: true,
+        onClick: () => navigateTo('practice'),
+        onLoginClick: () => navigateTo('account')
+      });
+    }
+    const practiceCovMount = document.getElementById('practice-coverage-mount');
+    if (practiceCovMount) {
+      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(practiceCovMount, {
+        compact: false,
+        onLoginClick: () => navigateTo('account'),
+        actionButton: {
+          id: 'btn-goto-account-progress',
+          label: 'প্রগ্রেস দেখুন',
+          icon: Icons.user,
+          onClick: () => navigateTo('account')
+        }
+      });
+    }
+  }
+
   // Expose navigation controller for sidebar & external hooks
   global.QuranApp = {
     navigateTo,
     refreshAccountDashboard: renderAccountDashboardView,
+    refreshCoverageWidgets,
     startSurahRecitation,
     stopRecitation,
     playWordAudio,

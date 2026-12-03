@@ -989,12 +989,8 @@
       repetitions += 1;
     } else {
       wrongCount += 1;
-      if (source !== 'flashcard') {
-        repetitions = 0;
-        interval = 1;
-      } else {
-        interval = 1;
-      }
+      repetitions = 0;
+      interval = 1;
     }
 
     // Update ease factor: EF' = EF + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02))
@@ -1004,7 +1000,9 @@
     const nextDate = new Date();
     nextDate.setDate(nextDate.getDate() + interval);
 
-    const newStatus = repetitions >= 5 ? 'mastered' : repetitions >= 2 ? 'review' : 'learning';
+    const newStatus = !isSuccess && source === 'flashcard'
+      ? 'weak'
+      : (repetitions >= 5 ? 'mastered' : repetitions >= 2 ? 'review' : 'learning');
     const boxVal = newStatus === 'mastered' ? 5 : Math.min(repetitions + 1, 5);
 
     const wasLearnedInQuiz = Boolean(
@@ -1748,8 +1746,16 @@
     let mastered = 0;
     for (const p of progList) {
       if (!p || isNonWordProgressKey(p.word_id)) continue;
-      if (p.status === 'mastered') mastered++;
-      if (p.repetitions > 0) learned++;
+      if (p.learnedInQuiz === false || p.status === 'weak') continue;
+      const isLearned = Boolean(
+        p.learnedInQuiz === true ||
+        Number(p.repetitions || 0) > 0 ||
+        Number(p.correctCount || 0) > 0
+      );
+      if (isLearned) {
+        learned++;
+        if (p.status === 'mastered') mastered++;
+      }
     }
 
     // Calculate daily streak

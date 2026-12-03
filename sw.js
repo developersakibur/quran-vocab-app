@@ -8,7 +8,7 @@
    - Bypasses non-GET and cross-origin APIs (e.g., Supabase sync).
    ============================================================ */
 
-const APP_SHELL_CACHE = 'quran-app-shell-v53';
+const APP_SHELL_CACHE = 'quran-app-shell-v57';
 const AUDIO_CACHE = 'quran-audio-v1';
 const SOUND_CACHE = 'quran-sound-effects-v1';
 
@@ -24,6 +24,9 @@ const CORE_SHELL_FILES = [
   './css/style.css',
   './css/fonts.css',
   './js/icons.js',
+  './js/lib/supabase-bundle.js',
+  './js/supabase-config.js',
+  './js/supabase-sync.js',
   './js/ui/overlay-manager.js',
   './js/theme.js',
   './js/font-settings.js',
@@ -66,9 +69,6 @@ const OPTIONAL_SHELL_FILES = [
   './assets/fonts/Noto-Sans-Bengali-700-13.woff2',
   './assets/fonts/Noto-Sans-Bengali-700-14.woff2',
   './js/lib/d3.min.js',
-  './js/lib/supabase-bundle.js',
-  './js/supabase-config.js',
-  './js/supabase-sync.js',
   './js/data/word-repository.js',
   './js/progress-manager.js',
   './js/set-progress-manager.js',

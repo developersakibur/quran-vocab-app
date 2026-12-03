@@ -59,6 +59,29 @@ export interface DailyGoalState {
   achieved: boolean;
 }
 
+export interface DailyGoalCycleRecord {
+  activeTarget: number | null;
+  startedAt: number | null;
+  expiresAt: number | null;
+  completedWordKeys: string[];
+  pendingTarget: number | null;
+  lastTarget: number;
+}
+
+export interface ResolvedDailyGoalCycle {
+  status: 'unset' | 'active' | 'expired';
+  locked: boolean;
+  activeTarget: number | null;
+  completedCount: number;
+  remaining: number;
+  percent: number;
+  achieved: boolean;
+  remainingMs: number;
+  expiresAt: number | null;
+  pendingTarget: number | null;
+  suggestedTarget: number;
+}
+
 export interface RootFamilySummary {
   root: string;
   spacedRoot: string;
@@ -95,7 +118,8 @@ export type AyahLoopTransition =
   | { action: 'complete'; nextCompletedLoops: number };
 
 export const TOTAL_QURAN_TOKENS = 77429;
-export const DAILY_GOAL_PRESETS = [5, 10, 20, 30] as const;
+export const DAILY_GOAL_PRESETS = [5, 10, 15, 20] as const;
+export const DAILY_GOAL_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const JUZ_DIRECTORY: readonly JuzEntry[] = [
   { juz: 1, nameAr: 'الم', nameBn: 'আলিফ-লাম-মীম', startSurah: 1, startAyah: 1, endSurah: 2, endAyah: 141 },
@@ -318,12 +342,34 @@ export function searchGlobalQuranWords(
   return ranked.slice(0, Math.max(1, limit)).map((r) => r.item);
 }
 
+export function isWordLearnedForCoverage(
+  mapKey: string,
+  rec: {
+    word_id?: string;
+    arabic?: string;
+    status?: string;
+    correctCount?: number;
+    repetitions?: number;
+    learnedInQuiz?: boolean;
+  } | null | undefined
+): boolean {
+  if (!rec) return false;
+  const wordId = String(rec.word_id || mapKey || '').trim();
+  if (!wordId || wordId.startsWith('mcq_pass:') || wordId.startsWith('ayah_pass:')) return false;
+  if (!/^\d+:\d+:\d+$/.test(wordId)) return false;
+  if (rec.learnedInQuiz === false) return false;
+  if (rec.learnedInQuiz === true) return true;
+  if (rec.status === 'weak') return false;
+  return Number(rec.correctCount || 0) >= 1 || Number(rec.repetitions || 0) >= 1;
+}
+
 /**
- * Computes exact live Quran token coverage percentage from learned words against
- * the full 77,429-token Quranic frequency index.
+ * Computes exact live Quran token coverage percentage from currently learned words
+ * against the full 77,429-token Quranic frequency index. Forgotten/removed words
+ * (learnedInQuiz === false) are immediately excluded so coverage % drops accurately.
  */
 export function computeQuranCoverageStats(
-  progressMap: Record<string, { word_id?: string; arabic?: string; status?: string; correctCount?: number; repetitions?: number }>,
+  progressMap: Record<string, { word_id?: string; arabic?: string; status?: string; correctCount?: number; repetitions?: number; learnedInQuiz?: boolean }>,
   frequencyEntries: readonly FrequencyTuple[],
   totalTokens = TOTAL_QURAN_TOKENS
 ): QuranCoverageStats {
@@ -346,15 +392,7 @@ export function computeQuranCoverageStats(
   let fallbackUnindexedTokens = 0;
 
   for (const [mapKey, rec] of Object.entries(progressMap || {})) {
-    if (!rec) continue;
-    // Skip non-word keys like mcq_pass:* or ayah_pass:*
-    if (mapKey.startsWith('mcq_pass:') || mapKey.startsWith('ayah_pass:')) continue;
-    const isLearned =
-      rec.status === 'mastered' ||
-      rec.status === 'learning' ||
-      Number(rec.correctCount || 0) > 0 ||
-      Number(rec.repetitions || 0) > 0;
-    if (!isLearned) continue;
+    if (!isWordLearnedForCoverage(mapKey, rec)) continue;
 
     learnedUniqueCount++;
     const wordId = rec.word_id || mapKey;
@@ -407,8 +445,133 @@ export function computeQuranCoverageStats(
 
 export function normalizeDailyGoalTarget(target: number): number {
   const n = Math.floor(Number(target));
-  if (!Number.isFinite(n) || n < 5) return 10;
-  return Math.min(100, n);
+  if ((DAILY_GOAL_PRESETS as readonly number[]).includes(n)) return n;
+  return 10;
+}
+
+export function createEmptyDailyGoalRecord(lastTarget = 10): DailyGoalCycleRecord {
+  return {
+    activeTarget: null,
+    startedAt: null,
+    expiresAt: null,
+    completedWordKeys: [],
+    pendingTarget: null,
+    lastTarget: normalizeDailyGoalTarget(lastTarget)
+  };
+}
+
+export function startDailyGoalCycle(
+  prev: DailyGoalCycleRecord | null | undefined,
+  target: number,
+  nowMs: number = Date.now()
+): DailyGoalCycleRecord {
+  const safeTarget = normalizeDailyGoalTarget(target);
+  return {
+    activeTarget: safeTarget,
+    startedAt: nowMs,
+    expiresAt: nowMs + DAILY_GOAL_WINDOW_MS,
+    completedWordKeys: [],
+    pendingTarget: null,
+    lastTarget: safeTarget
+  };
+}
+
+export function scheduleNextDailyGoalTarget(
+  prev: DailyGoalCycleRecord | null | undefined,
+  nextTarget: number,
+  nowMs: number = Date.now()
+): DailyGoalCycleRecord {
+  const base = prev ? { ...prev, completedWordKeys: Array.isArray(prev.completedWordKeys) ? [...prev.completedWordKeys] : [] } : createEmptyDailyGoalRecord();
+  const safeTarget = normalizeDailyGoalTarget(nextTarget);
+  const isLockedActive = Boolean(base.activeTarget && base.expiresAt && nowMs < base.expiresAt);
+
+  if (isLockedActive) {
+    return {
+      ...base,
+      pendingTarget: safeTarget === base.activeTarget ? null : safeTarget,
+      lastTarget: safeTarget
+    };
+  }
+
+  return {
+    ...base,
+    pendingTarget: safeTarget,
+    lastTarget: safeTarget
+  };
+}
+
+export function recordDailyGoalWord(
+  prev: DailyGoalCycleRecord | null | undefined,
+  wordKey: string,
+  nowMs: number = Date.now()
+): DailyGoalCycleRecord {
+  const base = prev ? { ...prev, completedWordKeys: Array.isArray(prev.completedWordKeys) ? [...prev.completedWordKeys] : [] } : createEmptyDailyGoalRecord();
+  const cleanKey = String(wordKey || '').trim();
+  if (!cleanKey) return base;
+  const isLockedActive = Boolean(base.activeTarget && base.expiresAt && nowMs < base.expiresAt);
+  if (!isLockedActive) return base;
+  if (!base.completedWordKeys.includes(cleanKey)) {
+    base.completedWordKeys.push(cleanKey);
+  }
+  return base;
+}
+
+export function resolveDailyGoalCycle(
+  prev: DailyGoalCycleRecord | null | undefined,
+  nowMs: number = Date.now()
+): ResolvedDailyGoalCycle {
+  const base = prev || createEmptyDailyGoalRecord();
+  const suggestedTarget = normalizeDailyGoalTarget(base.pendingTarget ?? base.lastTarget ?? 10);
+
+  if (!base.activeTarget || !base.startedAt || !base.expiresAt) {
+    return {
+      status: 'unset',
+      locked: false,
+      activeTarget: null,
+      completedCount: 0,
+      remaining: 0,
+      percent: 0,
+      achieved: false,
+      remainingMs: 0,
+      expiresAt: null,
+      pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+      suggestedTarget
+    };
+  }
+
+  const target = normalizeDailyGoalTarget(base.activeTarget);
+  const completedCount = Array.isArray(base.completedWordKeys) ? base.completedWordKeys.length : 0;
+
+  if (nowMs >= base.expiresAt) {
+    return {
+      status: 'expired',
+      locked: false,
+      activeTarget: target,
+      completedCount,
+      remaining: Math.max(0, target - completedCount),
+      percent: Math.min(100, Math.round((completedCount / target) * 100)),
+      achieved: completedCount >= target,
+      remainingMs: 0,
+      expiresAt: base.expiresAt,
+      pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+      suggestedTarget
+    };
+  }
+
+  const remainingMs = Math.max(0, base.expiresAt - nowMs);
+  return {
+    status: 'active',
+    locked: true,
+    activeTarget: target,
+    completedCount,
+    remaining: Math.max(0, target - completedCount),
+    percent: Math.min(100, Math.round((completedCount / target) * 100)),
+    achieved: completedCount >= target,
+    remainingMs,
+    expiresAt: base.expiresAt,
+    pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+    suggestedTarget
+  };
 }
 
 export function computeDailyGoalState(todayCount: number, target: number): DailyGoalState {

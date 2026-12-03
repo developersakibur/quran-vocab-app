@@ -4,10 +4,136 @@
    between local IndexedDB / LocalStorage and Supabase.
    ============================================================ */
 (function (global) {
+  const CACHED_AUTH_USER_KEY = 'quran-app:cached-auth-user-v1';
   let client = null;
   let currentUser = null;
   let authListeners = [];
   let readingHistorySyncTimer = null;
+  let explicitSignOutInProgress = false;
+  let onlineListenerBound = false;
+
+  function isBrowserOnline() {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+        return navigator.onLine;
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function sanitizeCachedUser(user) {
+    if (!user || typeof user !== 'object' || !user.id) return null;
+    const meta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
+    return {
+      id: String(user.id),
+      email: typeof user.email === 'string' ? user.email : '',
+      user_metadata: {
+        full_name: typeof meta.full_name === 'string' ? meta.full_name : '',
+        name: typeof meta.name === 'string' ? meta.name : ''
+      },
+      cachedAt: Date.now()
+    };
+  }
+
+  function readSupabaseStoredSessionUser() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const sessionObj = parsed && (parsed.currentSession || parsed);
+        if (sessionObj && sessionObj.user && sessionObj.user.id) {
+          return sanitizeCachedUser(sessionObj.user);
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function hasStoredSupabaseRefreshToken() {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('sb-') || !key.endsWith('-auth-token')) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const sessionObj = parsed && (parsed.currentSession || parsed);
+        if (sessionObj && typeof sessionObj.refresh_token === 'string' && sessionObj.refresh_token.trim()) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function readCachedAuthUser() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(CACHED_AUTH_USER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const clean = sanitizeCachedUser(parsed);
+          if (clean) return clean;
+        }
+      }
+    } catch (e) {}
+    return readSupabaseStoredSessionUser();
+  }
+
+  function writeCachedAuthUser(user) {
+    const clean = sanitizeCachedUser(user);
+    if (!clean) return null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CACHED_AUTH_USER_KEY, JSON.stringify(clean));
+      }
+    } catch (e) {}
+    return clean;
+  }
+
+  function clearCachedAuthUser() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(CACHED_AUTH_USER_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function resolveOfflineAuthUser(params) {
+    const {
+      event,
+      sessionUser,
+      cachedUser,
+      isOnline,
+      explicitSignOut,
+      hasRefreshToken
+    } = params || {};
+
+    if (explicitSignOut) {
+      return { user: null, shouldClearCache: true, shouldPersistCache: false };
+    }
+    if (sessionUser && sessionUser.id) {
+      return { user: sessionUser, shouldClearCache: false, shouldPersistCache: true };
+    }
+    if (!isOnline && cachedUser && cachedUser.id) {
+      return { user: cachedUser, shouldClearCache: false, shouldPersistCache: false };
+    }
+    if (event === 'SIGNED_OUT' && isOnline) {
+      return { user: null, shouldClearCache: true, shouldPersistCache: false };
+    }
+    if (event === 'INITIAL_SESSION' && cachedUser && cachedUser.id && (!isOnline || hasRefreshToken)) {
+      return { user: cachedUser, shouldClearCache: false, shouldPersistCache: false };
+    }
+    return { user: null, shouldClearCache: false, shouldPersistCache: false };
+  }
+
+  // Hydrate cached user immediately so offline launch renders signed-in state without flicker
+  currentUser = readCachedAuthUser();
 
   function getAuthRedirectUrl() {
     try {
@@ -104,7 +230,34 @@
     passwordRecoveryMode = false;
   }
 
+  function bindReconnectSync() {
+    if (onlineListenerBound || typeof global.addEventListener !== 'function') return;
+    onlineListenerBound = true;
+    global.addEventListener('online', async () => {
+      if (!client) init();
+      if (!client) return;
+      try {
+        const { data } = await client.auth.getSession();
+        if (data && data.session && data.session.user) {
+          currentUser = data.session.user;
+          writeCachedAuthUser(currentUser);
+          notifyAuthListeners('SIGNED_IN', currentUser);
+          if (!passwordRecoveryMode) {
+            await syncToCloud();
+            await syncFromCloud();
+          }
+        }
+      } catch (e) {
+        console.warn('[Supabase] Online reconnect refresh notice:', e && e.message ? e.message : e);
+      }
+    });
+  }
+
   function init() {
+    bindReconnectSync();
+    if (!currentUser) {
+      currentUser = readCachedAuthUser();
+    }
     if (client) return client;
     if (!global.supabase || !global.supabase.createClient) {
       console.warn('[Supabase] SDK bundle not loaded yet.');
@@ -140,9 +293,25 @@
         emitAuthRedirect(errDetail);
       }
 
-      // Listen for auth state changes
+      // Listen for auth state changes (offline-safe)
       client.auth.onAuthStateChange(async (event, session) => {
-        currentUser = session ? session.user : null;
+        const cached = readCachedAuthUser() || currentUser;
+        const decision = resolveOfflineAuthUser({
+          event,
+          sessionUser: session ? session.user : null,
+          cachedUser: cached,
+          isOnline: isBrowserOnline(),
+          explicitSignOut: explicitSignOutInProgress,
+          hasRefreshToken: hasStoredSupabaseRefreshToken()
+        });
+
+        currentUser = decision.user;
+        if (decision.shouldPersistCache && currentUser) {
+          writeCachedAuthUser(currentUser);
+        } else if (decision.shouldClearCache) {
+          clearCachedAuthUser();
+        }
+
         console.log('[Supabase Auth]', event, currentUser ? currentUser.email : 'Signed Out');
 
         if (event === 'PASSWORD_RECOVERY') {
@@ -157,13 +326,13 @@
           return;
         }
 
-        if (event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_OUT' && !currentUser) {
           passwordRecoveryMode = false;
         }
 
-        notifyAuthListeners(event, currentUser);
+        notifyAuthListeners(currentUser ? (event === 'SIGNED_OUT' ? 'SIGNED_IN' : event) : event, currentUser);
 
-        if (currentUser && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        if (currentUser && isBrowserOnline() && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
           if (pendingAuthCallback && pendingAuthCallback.kind === 'recovery') {
             passwordRecoveryMode = true;
             pendingAuthCallback = null;
@@ -186,13 +355,27 @@
         }
       });
 
-      // Check current session
+      // Check current session without logging user out while offline
       client.auth.getSession().then(({ data }) => {
-        if (data && data.session) {
+        if (data && data.session && data.session.user) {
           currentUser = data.session.user;
+          writeCachedAuthUser(currentUser);
+          notifyAuthListeners('INITIAL_SESSION', currentUser);
+        } else if (!isBrowserOnline()) {
+          const cached = readCachedAuthUser();
+          if (cached) {
+            currentUser = cached;
+            notifyAuthListeners('INITIAL_SESSION', currentUser);
+          }
+        }
+      }).catch((e) => {
+        console.warn('[Supabase] Session check warning:', e);
+        const cached = readCachedAuthUser();
+        if (cached) {
+          currentUser = cached;
           notifyAuthListeners('INITIAL_SESSION', currentUser);
         }
-      }).catch((e) => console.warn('[Supabase] Session check warning:', e));
+      });
 
       return client;
     } catch (err) {
@@ -207,6 +390,9 @@
   }
 
   function getUser() {
+    if (!currentUser) {
+      currentUser = readCachedAuthUser();
+    }
     return currentUser;
   }
 
@@ -280,6 +466,11 @@
     if (!sb) throw new Error('Supabase client unavailable');
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    if (data && data.user) {
+      currentUser = data.user;
+      writeCachedAuthUser(currentUser);
+      notifyAuthListeners('SIGNED_IN', currentUser);
+    }
     return data;
   }
 
@@ -306,23 +497,34 @@
     passwordRecoveryMode = false;
     if (data && data.user) {
       currentUser = data.user;
+      writeCachedAuthUser(currentUser);
     }
     notifyAuthListeners('USER_UPDATED', currentUser);
     return data;
   }
 
   async function signOut() {
-    const sb = getClient();
-    if (!sb) return;
-    const { error } = await sb.auth.signOut();
-    if (error) throw error;
+    explicitSignOutInProgress = true;
     passwordRecoveryMode = false;
     currentUser = null;
-    notifyAuthListeners('SIGNED_OUT', null);
+    clearCachedAuthUser();
+    try {
+      const sb = getClient();
+      if (sb) {
+        if (isBrowserOnline()) {
+          await sb.auth.signOut().catch(() => sb.auth.signOut({ scope: 'local' }));
+        } else {
+          await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+        }
+      }
+    } finally {
+      explicitSignOutInProgress = false;
+      notifyAuthListeners('SIGNED_OUT', null);
+    }
   }
 
   async function deleteCloudBookmark(wordId) {
-    if (!currentUser || !wordId) return false;
+    if (!currentUser || !wordId || !isBrowserOnline()) return false;
     const sb = getClient();
     if (!sb) return false;
     try {
@@ -340,7 +542,7 @@
 
   // --- Data Synchronization ---
   async function syncToCloud() {
-    if (!currentUser) return false;
+    if (!currentUser || !isBrowserOnline()) return false;
     const sb = getClient();
     if (!sb) return false;
 
@@ -487,7 +689,7 @@
   }
 
   async function syncFromCloud() {
-    if (!currentUser) return false;
+    if (!currentUser || !isBrowserOnline()) return false;
     const sb = getClient();
     if (!sb) return false;
 

@@ -119,5 +119,9 @@ window.Icons = {
 
   headphones: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h1a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H5v-1a7 7 0 0 1 14 0v1h-2a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg>',
 
-  roots: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a3 3 0 0 1 1 5.83V11h4a3 3 0 0 1 3 3v1.17a3 3 0 1 1-2 0V14a1 1 0 0 0-1-1h-4v2.17a3 3 0 1 1-2 0V13H7a1 1 0 0 0-1 1v1.17a3 3 0 1 1-2 0V14a3 3 0 0 1 3-3h4V7.83A3 3 0 0 1 12 2z"/></svg>'
+  roots: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a3 3 0 0 1 1 5.83V11h4a3 3 0 0 1 3 3v1.17a3 3 0 1 1-2 0V14a1 1 0 0 0-1-1h-4v2.17a3 3 0 1 1-2 0V13H7a1 1 0 0 0-1 1v1.17a3 3 0 1 1-2 0V14a3 3 0 0 1 3-3h4V7.83A3 3 0 0 1 12 2z"/></svg>',
+
+  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>',
+
+  wifiOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg>'
 };

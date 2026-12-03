@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=53">
+  <link rel="stylesheet" href="css/style.css?v=57">
 </head>
 <body>
 
@@ -39,6 +39,9 @@
       <button class="topbar-btn" id="topbar-bookmark-btn" style="display:none" aria-label="বুকমার্ক করুন">
         <span class="icon" id="icon-top-star"></span>
       </button>
+      <button class="topbar-btn topbar-offline-btn" id="topbar-offline-indicator" style="display:none" aria-hidden="true" aria-label="অফলাইন মোড" title="অফলাইন মোড — সংরক্ষিত ডাটা ব্যবহৃত হচ্ছে">
+        <span class="icon" id="icon-topbar-offline"></span>
+      </button>
       <button class="topbar-btn topbar-menu-btn" id="menu-btn" aria-label="মেনু খুলুন" title="মেনু">
         <span class="icon" id="menu-icon"></span>
       </button>
@@ -53,7 +56,13 @@
         <div class="sidebar-brand-logo" id="sidebar-brand-icon"></div>
         <div class="sidebar-brand-text">
           <h2>কুরআন ভোকাবুলারি</h2>
-          <span>শব্দে শব্দে কুরআন শিক্ষা</span>
+          <div class="sidebar-brand-sub-row">
+            <span>শব্দে শব্দে কুরআন শিক্ষা</span>
+            <span class="sidebar-network-badge is-online" id="sidebar-network-badge" role="status" aria-live="polite">
+              <span class="sidebar-network-dot" aria-hidden="true"></span>
+              <span id="sidebar-network-label">অনলাইন</span>
+            </span>
+          </div>
         </div>
       </div>
       <button type="button" class="sidebar-close-btn" id="sidebar-close-btn" aria-label="মেনু বন্ধ করুন">
@@ -504,31 +513,25 @@
     </button>
   </nav>
 
-  <!-- Subtle Offline Connectivity Indicator -->
-  <div class="pwa-offline-banner" id="pwa-offline-banner" role="status" aria-live="polite" aria-hidden="true">
-    <span class="pwa-offline-dot" aria-hidden="true"></span>
-    <span>অফলাইন মোড — সংরক্ষিত ডাটা ব্যবহৃত হচ্ছে</span>
-  </div>
-
   <!-- Global Toast -->
   <div class="toast" id="toast"></div>
 
   <!-- Scripts -->
-  <script src="js/icons.js?v=52"></script>
+  <script src="js/icons.js?v=55"></script>
   <script src="js/lib/d3.min.js?v=35"></script>
   <script src="js/lib/supabase-bundle.js?v=35"></script>
   <script src="js/supabase-config.js?v=35"></script>
-  <script src="js/supabase-sync.js?v=50"></script>
+  <script src="js/supabase-sync.js?v=55"></script>
   <script src="js/ui/overlay-manager.js?v=35"></script>
   <script src="js/theme.js?v=35"></script>
   <script src="js/font-settings.js?v=35"></script>
   <script src="js/sound-effects.js?v=35"></script>
   <script src="js/download-header-helper.js?v=35"></script>
-  <script src="js/pwa-install.js?v=35"></script>
+  <script src="js/pwa-install.js?v=55"></script>
   <script src="js/config.js?v=35"></script>
   <script src="js/data/surahs-meta-data.js?v=41"></script>
   <script src="js/smart-flashcard-engine.js?v=44"></script>
-  <script src="js/db/quran-db.js?v=44"></script>
+  <script src="js/db/quran-db.js?v=55"></script>
   <script src="js/storage/storage-manager.js?v=35"></script>
   <script src="js/reading-history.js?v=45"></script>
   <script src="js/progress-chart.js?v=44"></script>
@@ -536,8 +539,8 @@
   <script src="js/ayah-quiz-roadmap.js?v=45"></script>
   <script src="js/audio-download-manager.js?v=53"></script>
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
-  <script charset="UTF-8" src="js/quran-study-features.js?v=53"></script>
-  <script charset="UTF-8" src="js/app.js?v=53"></script>
+  <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
+  <script charset="UTF-8" src="js/app.js?v=56"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)
@@ -548,6 +551,7 @@
 
     setIcon('icon-back', Icons.arrowLeft);
     setIcon('menu-icon', Icons.menu);
+    setIcon('icon-topbar-offline', Icons.wifiOff);
     setIcon('icon-top-share', Icons.share);
     setIcon('icon-top-star', Icons.star);
     setIcon('search-clear-icon', Icons.close);
@@ -801,6 +805,9 @@
 
       if (window.QuranApp && typeof window.QuranApp.refreshAccountDashboard === 'function') {
         window.QuranApp.refreshAccountDashboard();
+      }
+      if (window.QuranApp && typeof window.QuranApp.refreshCoverageWidgets === 'function') {
+        window.QuranApp.refreshCoverageWidgets();
       }
     }
 

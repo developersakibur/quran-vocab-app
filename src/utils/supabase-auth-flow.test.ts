@@ -7,6 +7,7 @@ import {
   validatePasswordResetInput,
   resolveAuthRedirectStatus,
   translateSupabaseAuthErrorBn,
+  resolveOfflineAuthUser,
 } from './supabase-auth-flow';
 
 describe('supabase-auth-flow pure utilities', () => {
@@ -98,5 +99,42 @@ describe('supabase-auth-flow pure utilities', () => {
     assert.ok(
       translateSupabaseAuthErrorBn('For security purposes, you can only request this after 42 seconds.').includes('বিরতি')
     );
+  });
+
+  it('preserves signed-in user offline when token refresh fails and clears on explicit sign-out', () => {
+    const cached = { id: 'u1', email: 'test@example.com', user_metadata: { full_name: 'Sakib' } };
+
+    // Offline INITIAL_SESSION with null session -> stays logged in
+    const offlineInit = resolveOfflineAuthUser({
+      event: 'INITIAL_SESSION',
+      sessionUser: null,
+      cachedUser: cached,
+      isOnline: false,
+      isExplicitSignOut: false,
+    });
+    assert.equal(offlineInit.user?.email, 'test@example.com');
+    assert.equal(offlineInit.shouldClearCache, false);
+
+    // Offline SIGNED_OUT triggered by failed refresh -> stays logged in
+    const offlineDrop = resolveOfflineAuthUser({
+      event: 'SIGNED_OUT',
+      sessionUser: null,
+      cachedUser: cached,
+      isOnline: false,
+      isExplicitSignOut: false,
+    });
+    assert.equal(offlineDrop.user?.email, 'test@example.com');
+    assert.equal(offlineDrop.shouldClearCache, false);
+
+    // Explicit user logout (even offline) -> logs out and clears cache
+    const explicitOut = resolveOfflineAuthUser({
+      event: 'SIGNED_OUT',
+      sessionUser: null,
+      cachedUser: cached,
+      isOnline: false,
+      isExplicitSignOut: true,
+    });
+    assert.equal(explicitOut.user, null);
+    assert.equal(explicitOut.shouldClearCache, true);
   });
 });

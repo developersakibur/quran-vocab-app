@@ -13,7 +13,9 @@
   'use strict';
 
   const TOTAL_QURAN_TOKENS = 77429;
-  const DAILY_GOAL_PRESETS = [5, 10, 20, 30];
+  const DAILY_GOAL_PRESETS = [5, 10, 15, 20];
+  const DAILY_GOAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const DAILY_GOAL_CYCLE_KEY = 'quran-app:daily-goal-cycle-v2';
   const DAILY_GOAL_TARGET_KEY = 'quran-app:daily-goal-target';
   const DAILY_GOAL_PROGRESS_KEY = 'quran-app:daily-goal-progress';
 
@@ -225,6 +227,17 @@
     return ranked.slice(0, Math.max(1, limit)).map((r) => r.item);
   }
 
+  function isWordLearnedForCoverage(mapKey, rec) {
+    if (!rec) return false;
+    const wordId = String(rec.word_id || mapKey || '').trim();
+    if (!wordId || wordId.startsWith('mcq_pass:') || wordId.startsWith('ayah_pass:')) return false;
+    if (!/^\d+:\d+:\d+$/.test(wordId)) return false;
+    if (rec.learnedInQuiz === false) return false;
+    if (rec.learnedInQuiz === true) return true;
+    if (rec.status === 'weak') return false;
+    return Number(rec.correctCount || 0) >= 1 || Number(rec.repetitions || 0) >= 1;
+  }
+
   function computeQuranCoverageStats(progressMap, frequencyEntries, totalTokens = TOTAL_QURAN_TOKENS) {
     const safeTotal = Math.max(1, Number(totalTokens || TOTAL_QURAN_TOKENS));
     const entries = Array.isArray(frequencyEntries) ? frequencyEntries : [];
@@ -245,14 +258,7 @@
     let fallbackUnindexedTokens = 0;
 
     for (const [mapKey, rec] of Object.entries(progressMap || {})) {
-      if (!rec) continue;
-      if (mapKey.startsWith('mcq_pass:') || mapKey.startsWith('ayah_pass:')) continue;
-      const isLearned =
-        rec.status === 'mastered' ||
-        rec.status === 'learning' ||
-        Number(rec.correctCount || 0) > 0 ||
-        Number(rec.repetitions || 0) > 0;
-      if (!isLearned) continue;
+      if (!isWordLearnedForCoverage(mapKey, rec)) continue;
 
       learnedUniqueCount++;
       const wordId = rec.word_id || mapKey;
@@ -303,59 +309,191 @@
     };
   }
 
-  function getLocalDateKey(d = new Date()) {
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
   function normalizeDailyGoalTarget(target) {
     const n = Math.floor(Number(target));
-    if (!Number.isFinite(n) || n < 5) return 10;
-    return Math.min(100, n);
+    if (DAILY_GOAL_PRESETS.includes(n)) return n;
+    return 10;
   }
 
-  function getDailyGoalTarget() {
+  function createEmptyDailyGoalRecord(lastTarget = 10) {
+    return {
+      activeTarget: null,
+      startedAt: null,
+      expiresAt: null,
+      completedWordKeys: [],
+      pendingTarget: null,
+      lastTarget: normalizeDailyGoalTarget(lastTarget)
+    };
+  }
+
+  function loadDailyGoalRecord() {
     try {
-      const raw = localStorage.getItem(DAILY_GOAL_TARGET_KEY);
-      if (!raw) return 10;
-      return normalizeDailyGoalTarget(parseInt(raw, 10));
+      const raw = localStorage.getItem(DAILY_GOAL_CYCLE_KEY);
+      if (!raw) return createEmptyDailyGoalRecord();
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return createEmptyDailyGoalRecord();
+      return {
+        activeTarget: parsed.activeTarget ? normalizeDailyGoalTarget(parsed.activeTarget) : null,
+        startedAt: Number.isFinite(Number(parsed.startedAt)) && Number(parsed.startedAt) > 0 ? Number(parsed.startedAt) : null,
+        expiresAt: Number.isFinite(Number(parsed.expiresAt)) && Number(parsed.expiresAt) > 0 ? Number(parsed.expiresAt) : null,
+        completedWordKeys: Array.isArray(parsed.completedWordKeys) ? parsed.completedWordKeys.filter((k) => typeof k === 'string' && k.trim()) : [],
+        pendingTarget: parsed.pendingTarget ? normalizeDailyGoalTarget(parsed.pendingTarget) : null,
+        lastTarget: normalizeDailyGoalTarget(parsed.lastTarget ?? 10)
+      };
     } catch (_) {
-      return 10;
+      return createEmptyDailyGoalRecord();
     }
+  }
+
+  function saveDailyGoalRecord(record) {
+    try {
+      localStorage.setItem(DAILY_GOAL_CYCLE_KEY, JSON.stringify(record));
+    } catch (_) {}
+    return record;
+  }
+
+  function resolveDailyGoalCycle(prev, nowMs = Date.now()) {
+    const base = prev || createEmptyDailyGoalRecord();
+    const suggestedTarget = normalizeDailyGoalTarget(base.pendingTarget ?? base.lastTarget ?? 10);
+
+    if (!base.activeTarget || !base.startedAt || !base.expiresAt) {
+      return {
+        status: 'unset',
+        locked: false,
+        activeTarget: null,
+        completedCount: 0,
+        remaining: 0,
+        percent: 0,
+        achieved: false,
+        remainingMs: 0,
+        expiresAt: null,
+        pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+        suggestedTarget
+      };
+    }
+
+    const target = normalizeDailyGoalTarget(base.activeTarget);
+    const completedCount = Array.isArray(base.completedWordKeys) ? base.completedWordKeys.length : 0;
+
+    if (nowMs >= base.expiresAt) {
+      return {
+        status: 'expired',
+        locked: false,
+        activeTarget: target,
+        completedCount,
+        remaining: Math.max(0, target - completedCount),
+        percent: Math.min(100, Math.round((completedCount / target) * 100)),
+        achieved: completedCount >= target,
+        remainingMs: 0,
+        expiresAt: base.expiresAt,
+        pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+        suggestedTarget
+      };
+    }
+
+    const remainingMs = Math.max(0, base.expiresAt - nowMs);
+    return {
+      status: 'active',
+      locked: true,
+      activeTarget: target,
+      completedCount,
+      remaining: Math.max(0, target - completedCount),
+      percent: Math.min(100, Math.round((completedCount / target) * 100)),
+      achieved: completedCount >= target,
+      remainingMs,
+      expiresAt: base.expiresAt,
+      pendingTarget: base.pendingTarget ? normalizeDailyGoalTarget(base.pendingTarget) : null,
+      suggestedTarget
+    };
+  }
+
+  function getDailyGoalCycleState(nowMs = Date.now()) {
+    return resolveDailyGoalCycle(loadDailyGoalRecord(), nowMs);
+  }
+
+  function startDailyGoalCycleNow(target, nowMs = Date.now()) {
+    const safe = normalizeDailyGoalTarget(target);
+    const next = {
+      activeTarget: safe,
+      startedAt: nowMs,
+      expiresAt: nowMs + DAILY_GOAL_WINDOW_MS,
+      completedWordKeys: [],
+      pendingTarget: null,
+      lastTarget: safe
+    };
+    saveDailyGoalRecord(next);
+    return resolveDailyGoalCycle(next, nowMs);
+  }
+
+  function scheduleNextDailyGoal(target, nowMs = Date.now()) {
+    const prev = loadDailyGoalRecord();
+    const safe = normalizeDailyGoalTarget(target);
+    const isLockedActive = Boolean(prev.activeTarget && prev.expiresAt && nowMs < prev.expiresAt);
+    const next = isLockedActive
+      ? {
+          ...prev,
+          pendingTarget: safe === prev.activeTarget ? null : safe,
+          lastTarget: safe
+        }
+      : {
+          ...prev,
+          pendingTarget: safe,
+          lastTarget: safe
+        };
+    saveDailyGoalRecord(next);
+    return resolveDailyGoalCycle(next, nowMs);
+  }
+
+  function recordDailyGoalWordNow(wordKey, nowMs = Date.now()) {
+    const cleanKey = String(wordKey || '').trim();
+    if (!cleanKey) return getDailyGoalCycleState(nowMs);
+    const prev = loadDailyGoalRecord();
+    const isLockedActive = Boolean(prev.activeTarget && prev.expiresAt && nowMs < prev.expiresAt);
+    if (!isLockedActive) return resolveDailyGoalCycle(prev, nowMs);
+    if (!prev.completedWordKeys.includes(cleanKey)) {
+      prev.completedWordKeys.push(cleanKey);
+      saveDailyGoalRecord(prev);
+    }
+    return resolveDailyGoalCycle(prev, nowMs);
+  }
+
+  function formatRemainingGoalTimeBn(remainingMs) {
+    const safeMs = Math.max(0, Number(remainingMs || 0));
+    const totalMinutes = Math.max(1, Math.ceil(safeMs / 60000));
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    if (hours >= 1) {
+      return mins > 0 && hours < 3
+        ? `${toBn(hours)} ঘণ্টা ${toBn(mins)} মি. বাকি`
+        : `${toBn(hours)} ঘণ্টা বাকি`;
+    }
+    return `${toBn(mins)} মিনিট বাকি`;
+  }
+
+  // Backward-compatible wrappers
+  function getDailyGoalTarget() {
+    const state = getDailyGoalCycleState();
+    return state.activeTarget || state.suggestedTarget || 10;
   }
 
   function setDailyGoalTarget(target) {
-    const safe = normalizeDailyGoalTarget(target);
-    try {
-      localStorage.setItem(DAILY_GOAL_TARGET_KEY, String(safe));
-    } catch (_) {}
-    return safe;
+    const state = scheduleNextDailyGoal(target);
+    return state.pendingTarget || state.suggestedTarget || 10;
   }
 
   function getTodayWordCount() {
-    try {
-      const raw = localStorage.getItem(DAILY_GOAL_PROGRESS_KEY);
-      if (!raw) return 0;
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.date === getLocalDateKey()) {
-        return Math.max(0, parseInt(parsed.count, 10) || 0);
-      }
-      return 0;
-    } catch (_) {
-      return 0;
-    }
+    const state = getDailyGoalCycleState();
+    return state.status === 'active' ? state.completedCount : 0;
   }
 
-  function incrementTodayWordCount(delta = 1) {
-    const today = getLocalDateKey();
-    const current = getTodayWordCount();
-    const next = Math.max(0, current + Math.max(1, Math.floor(delta || 1)));
-    try {
-      localStorage.setItem(DAILY_GOAL_PROGRESS_KEY, JSON.stringify({ date: today, count: next }));
-    } catch (_) {}
-    return next;
+  function incrementTodayWordCount(delta = 1, wordKey = '') {
+    if (wordKey) {
+      const state = recordDailyGoalWordNow(wordKey);
+      return state.completedCount;
+    }
+    const syntheticKey = `word:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`;
+    const state = recordDailyGoalWordNow(syntheticKey);
+    return state.completedCount;
   }
 
   function computeDailyGoalState(todayCount, target) {
@@ -543,6 +681,179 @@
   // ============================================================
   // UI 1: LIVE QURAN COVERAGE % & DAILY GOAL WIDGET
   // ============================================================
+  function openDailyGoalModal(options = {}) {
+    const existing = document.getElementById('daily-goal-modal-backdrop');
+    if (existing) existing.remove();
+
+    const currentCycle = getDailyGoalCycleState();
+    let selected = normalizeDailyGoalTarget(options.initialTarget ?? currentCycle.suggestedTarget ?? 10);
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'daily-goal-modal-backdrop';
+    backdrop.id = 'daily-goal-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'daily-goal-modal-title');
+
+    const lockIcon = (global.Icons && global.Icons.lock) || '';
+    const targetIcon = (global.Icons && global.Icons.target) || '';
+
+    backdrop.innerHTML = `
+      <div class="daily-goal-modal-card">
+        <div class="daily-goal-modal-head">
+          <div class="daily-goal-modal-icon" aria-hidden="true">${targetIcon}</div>
+          <div>
+            <h3 id="daily-goal-modal-title">আজকের দৈনিক লক্ষ্য</h3>
+            <p>আপনি আজকে কতটি শব্দ শিখতে চান?</p>
+          </div>
+        </div>
+
+        <div class="daily-goal-option-grid" role="radiogroup" aria-label="দৈনিক শব্দের লক্ষ্য নির্বাচন">
+          ${DAILY_GOAL_PRESETS.map((n) => `
+            <button type="button" class="daily-goal-option-btn ${selected === n ? 'active' : ''}" data-goal-val="${n}" aria-checked="${selected === n}" role="radio">
+              <strong class="tabular-nums">${toBn(n)}</strong>
+              <span>শব্দ</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="daily-goal-lock-note">
+          <span class="icon" aria-hidden="true">${lockIcon}</span>
+          <span>লক্ষ্য চালু করলে পরবর্তী <strong>২৪ ঘণ্টা</strong> এটি লক থাকবে। পরে পরিবর্তন করতে চাইলে একাউন্ট পেজ থেকে পরবর্তী চক্রের জন্য সেট করতে পারবেন।</span>
+        </div>
+
+        <div class="daily-goal-modal-actions">
+          <button type="button" class="btn-secondary daily-goal-cancel-btn" id="daily-goal-modal-cancel">বাতিল</button>
+          <button type="button" class="btn-primary daily-goal-confirm-btn" id="daily-goal-modal-confirm">লক্ষ্য চালু করুন</button>
+        </div>
+      </div>
+    `;
+
+    const close = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      backdrop.classList.remove('is-open');
+      setTimeout(() => {
+        if (backdrop.parentNode) backdrop.remove();
+      }, 160);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') close();
+    };
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) close();
+    });
+    document.addEventListener('keydown', onKeyDown);
+
+    backdrop.querySelectorAll('.daily-goal-option-btn').forEach((btn) => {
+      btn.onclick = () => {
+        selected = normalizeDailyGoalTarget(parseInt(btn.getAttribute('data-goal-val'), 10));
+        backdrop.querySelectorAll('.daily-goal-option-btn').forEach((b) => {
+          const isMatch = parseInt(b.getAttribute('data-goal-val'), 10) === selected;
+          b.classList.toggle('active', isMatch);
+          b.setAttribute('aria-checked', isMatch ? 'true' : 'false');
+        });
+      };
+    });
+
+    const cancelBtn = backdrop.querySelector('#daily-goal-modal-cancel');
+    if (cancelBtn) cancelBtn.onclick = close;
+
+    const confirmBtn = backdrop.querySelector('#daily-goal-modal-confirm');
+    if (confirmBtn) {
+      confirmBtn.onclick = () => {
+        const nextState = startDailyGoalCycleNow(selected);
+        close();
+        if (typeof options.onConfirm === 'function') {
+          options.onConfirm(nextState);
+        }
+      };
+    }
+
+    document.body.appendChild(backdrop);
+    requestAnimationFrame(() => backdrop.classList.add('is-open'));
+  }
+
+  function renderAccountDailyGoalCard(mountEl, options = {}) {
+    if (!mountEl) return;
+    const lockIcon = (global.Icons && global.Icons.lock) || '';
+    const targetIcon = (global.Icons && global.Icons.target) || '';
+
+    const draw = () => {
+      const cycle = getDailyGoalCycleState();
+      const selectedPreset = cycle.pendingTarget || cycle.activeTarget || cycle.suggestedTarget || 10;
+
+      let statusText = 'এখনো কোনো ২৪ ঘণ্টার লক্ষ্য চালু নেই। অনুশীলন পেজ বা নিচ থেকে শুরু করুন।';
+      if (cycle.status === 'active') {
+        const timeLeft = formatRemainingGoalTimeBn(cycle.remainingMs);
+        statusText = cycle.achieved
+          ? `চলমান লক্ষ্য পূরণ হয়েছে (${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ · ${timeLeft})`
+          : `চলমান লক্ষ্য: ${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ সম্পন্ন · ${timeLeft}`;
+      } else if (cycle.status === 'expired') {
+        statusText = `আগের ২৪ ঘণ্টার চক্র শেষ হয়েছে (${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ)।`;
+      }
+
+      const pendingNote = cycle.status === 'active'
+        ? (cycle.pendingTarget
+            ? `নতুন লক্ষ্য (${toBn(cycle.pendingTarget)} শব্দ) বর্তমান ২৪ ঘণ্টা শেষ হলে পরবর্তী চক্র থেকে কার্যকর হবে।`
+            : 'এখান থেকে লক্ষ্য পরিবর্তন করলে তা বর্তমান ২৪ ঘণ্টা শেষ হওয়ার পরের চক্র থেকে কার্যকর হবে।')
+        : 'পছন্দের লক্ষ্য বেছে রাখুন — পরবর্তী ২৪ ঘণ্টার চক্রে এটি কার্যকর হবে।';
+
+      mountEl.innerHTML = `
+        <section class="account-daily-goal-card" aria-label="দৈনিক লক্ষ্য সেটিংস">
+          <div class="account-daily-goal-head">
+            <div class="account-daily-goal-title-row">
+              <span class="account-daily-goal-icon" aria-hidden="true">${targetIcon}</span>
+              <div>
+                <h3>দৈনিক লক্ষ্য</h3>
+                <p class="account-daily-goal-status tabular-nums">${escapeHtml(statusText)}</p>
+              </div>
+            </div>
+            ${cycle.locked ? `<span class="account-daily-goal-lock-badge"><span class="icon">${lockIcon}</span>লক</span>` : ''}
+          </div>
+
+          <div class="account-daily-goal-presets" role="group" aria-label="দৈনিক শব্দের লক্ষ্য নির্বাচন">
+            ${DAILY_GOAL_PRESETS.map((n) => `
+              <button type="button" class="account-goal-preset-btn ${selectedPreset === n ? 'active' : ''}" data-account-goal="${n}" aria-pressed="${selectedPreset === n}">
+                <strong class="tabular-nums">${toBn(n)}</strong>
+                <span>শব্দ</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="account-daily-goal-note">${escapeHtml(pendingNote)}</div>
+
+          ${!cycle.locked ? `
+            <button type="button" class="btn-primary account-daily-goal-start-btn" id="btn-account-start-goal">
+              এখনই ${toBn(selectedPreset)} শব্দের ২৪ ঘণ্টার লক্ষ্য চালু করুন
+            </button>
+          ` : ''}
+        </section>
+      `;
+
+      mountEl.querySelectorAll('.account-goal-preset-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const val = parseInt(btn.getAttribute('data-account-goal'), 10);
+          scheduleNextDailyGoal(val);
+          draw();
+          if (typeof options.onChange === 'function') options.onChange(val);
+        };
+      });
+
+      const startBtn = mountEl.querySelector('#btn-account-start-goal');
+      if (startBtn) {
+        startBtn.onclick = () => {
+          startDailyGoalCycleNow(selectedPreset);
+          draw();
+          if (typeof options.onChange === 'function') options.onChange(selectedPreset);
+        };
+      }
+    };
+
+    draw();
+  }
+
   async function renderCoverageAndDailyGoalWidget(mountEl, options = {}) {
     if (!mountEl) return;
     const compact = Boolean(options.compact);
@@ -561,43 +872,111 @@
         freqData.totalTokens || TOTAL_QURAN_TOKENS
       );
 
-      let dailyGoalTarget = getDailyGoalTarget();
-      const todayCount = getTodayWordCount();
-      let goal = computeDailyGoalState(todayCount, dailyGoalTarget);
+      const isSignedIn = Boolean(
+        global.SupabaseSync &&
+        typeof global.SupabaseSync.getUser === 'function' &&
+        global.SupabaseSync.getUser()
+      );
 
       const draw = () => {
-        goal = computeDailyGoalState(getTodayWordCount(), dailyGoalTarget);
+        const cycle = getDailyGoalCycleState();
         const pctStr = toBn(coverage.coveragePercent.toFixed(1));
-        const radius = 26;
-        const circumference = 2 * Math.PI * radius;
-        const dashOffset = circumference * (1 - goal.percent / 100);
+        const lockIcon = (global.Icons && global.Icons.lock) || '';
+        const targetIcon = (global.Icons && global.Icons.target) || '';
 
         if (compact) {
           const isInteractive = typeof options.onClick === 'function';
-          const tag = isInteractive ? 'button' : 'div';
-          const extraAttr = isInteractive ? 'type="button" class="study-coverage-strip study-coverage-strip-btn"' : 'class="study-coverage-strip"';
+          const showGoalChip = cycle.status === 'active';
           mountEl.innerHTML = `
-            <${tag} ${extraAttr} aria-label="কুরআন বোঝার অগ্রগতি ও দৈনিক লক্ষ্য">
-              <div class="study-coverage-strip-left">
-                <div class="study-coverage-strip-title">
-                  কুরআনের <strong class="tabular-nums">${pctStr}%</strong> শব্দ আপনার জানা
+            <div class="study-coverage-strip-wrap">
+              <div class="study-coverage-strip ${isInteractive ? 'study-coverage-strip-btn' : ''}" ${isInteractive ? 'role="button" tabindex="0"' : ''} aria-label="কুরআন বোঝার অগ্রগতি">
+                <div class="study-coverage-strip-left">
+                  <div class="study-coverage-strip-title">
+                    কুরআনের <strong class="tabular-nums">${pctStr}%</strong> শব্দ আপনার জানা
+                  </div>
+                  <div class="study-coverage-strip-sub tabular-nums">
+                    ${formatBnInt(coverage.learnedUniqueCount)}টি ইউনিক শব্দ · ${formatBnInt(coverage.coveredTokens)} / ${formatBnInt(coverage.totalTokens)} বার
+                  </div>
                 </div>
-                <div class="study-coverage-strip-sub tabular-nums">
-                  ${formatBnInt(coverage.learnedUniqueCount)}টি ইউনিক শব্দ · ${formatBnInt(coverage.coveredTokens)} / ${formatBnInt(coverage.totalTokens)} বার
-                </div>
+                ${showGoalChip ? `
+                  <div class="study-coverage-strip-right tabular-nums">
+                    <span class="study-goal-chip ${cycle.achieved ? 'achieved' : ''}">
+                      লক্ষ্য: ${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)}
+                    </span>
+                  </div>
+                ` : ''}
               </div>
-              <div class="study-coverage-strip-right tabular-nums">
-                <span class="study-goal-chip ${goal.achieved ? 'achieved' : ''}">
-                  আজ: ${toBn(goal.todayCount)}/${toBn(goal.target)}
-                </span>
-              </div>
-            </${tag}>
+              ${!isSignedIn && typeof options.onLoginClick === 'function' ? `
+                <button type="button" class="study-guest-save-hint" id="study-strip-login-hint">
+                  <span>প্রগ্রেস সংরক্ষণ করতে লগইন করুন</span>
+                  <span class="study-guest-save-cta">লগইন →</span>
+                </button>
+              ` : ''}
+            </div>
           `;
           if (isInteractive) {
-            const btn = mountEl.querySelector('.study-coverage-strip-btn');
-            if (btn) btn.onclick = () => options.onClick();
+            const stripEl = mountEl.querySelector('.study-coverage-strip-btn');
+            if (stripEl) {
+              stripEl.onclick = () => options.onClick();
+              stripEl.onkeydown = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  options.onClick();
+                }
+              };
+            }
+          }
+          const hintBtn = mountEl.querySelector('#study-strip-login-hint');
+          if (hintBtn && typeof options.onLoginClick === 'function') {
+            hintBtn.onclick = (e) => {
+              e.stopPropagation();
+              options.onLoginClick();
+            };
           }
           return;
+        }
+
+        const actionBtn = options.actionButton && options.actionButton.label ? options.actionButton : null;
+        const actionBtnId = actionBtn ? escapeHtml(actionBtn.id || 'btn-study-coverage-action') : '';
+
+        let goalStripHtml = '';
+        if (cycle.status === 'active') {
+          const timeLeft = formatRemainingGoalTimeBn(cycle.remainingMs);
+          goalStripHtml = `
+            <div class="study-goal-bar-section is-active" aria-label="চলমান ২৪ ঘণ্টার দৈনিক লক্ষ্য">
+              <div class="study-goal-bar-top">
+                <div class="study-goal-bar-title">
+                  <span class="icon" aria-hidden="true">${lockIcon}</span>
+                  <span>দৈনিক লক্ষ্য: <strong class="tabular-nums">${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)}</strong></span>
+                </div>
+                <span class="study-goal-time-pill tabular-nums ${cycle.achieved ? 'achieved' : ''}">
+                  ${cycle.achieved ? 'লক্ষ্য পূরণ হয়েছে' : timeLeft}
+                </span>
+              </div>
+              <div class="study-goal-mini-track" role="progressbar" aria-valuenow="${cycle.percent}" aria-valuemin="0" aria-valuemax="100">
+                <div class="study-goal-mini-fill ${cycle.achieved ? 'achieved' : ''}" style="width:${cycle.percent}%"></div>
+              </div>
+              ${cycle.pendingTarget ? `
+                <div class="study-goal-pending-hint tabular-nums">পরবর্তী চক্রে নতুন লক্ষ্য: ${toBn(cycle.pendingTarget)} শব্দ</div>
+              ` : ''}
+            </div>
+          `;
+        } else {
+          const subNote = cycle.status === 'expired'
+            ? `আগের ২৪ ঘণ্টা শেষ (${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)})`
+            : '২৪ ঘণ্টার জন্য শব্দের লক্ষ্য ঠিক করুন';
+          goalStripHtml = `
+            <div class="study-goal-bar-section is-unset" aria-label="দৈনিক লক্ষ্য সেট করুন">
+              <div class="study-goal-unset-text">
+                <div class="study-goal-unset-title">দৈনিক লক্ষ্য</div>
+                <div class="study-goal-unset-sub tabular-nums">${escapeHtml(subNote)}</div>
+              </div>
+              <button type="button" class="study-goal-set-btn" id="btn-open-daily-goal-modal">
+                <span class="icon" aria-hidden="true">${targetIcon}</span>
+                <span>লক্ষ্য সেট করুন</span>
+              </button>
+            </div>
+          `;
         }
 
         mountEl.innerHTML = `
@@ -605,7 +984,15 @@
             <div class="study-coverage-grid">
               <!-- Live Quran Understanding % -->
               <div class="study-coverage-col">
-                <div class="study-kicker">কুরআন বোঝার অগ্রগতি</div>
+                <div class="study-coverage-header">
+                  <div class="study-kicker">কুরআন বোঝার অগ্রগতি</div>
+                  ${actionBtn ? `
+                    <button type="button" id="${actionBtnId}" class="study-coverage-action-btn">
+                      ${actionBtn.icon ? `<span class="icon">${actionBtn.icon}</span>` : ''}
+                      <span>${escapeHtml(actionBtn.label)}</span>
+                    </button>
+                  ` : ''}
+                </div>
                 <div class="study-coverage-hero-row">
                   <strong class="study-coverage-pct tabular-nums">${pctStr}%</strong>
                   <span class="study-coverage-sub tabular-nums">
@@ -620,50 +1007,44 @@
                   <span aria-hidden="true">·</span>
                   <span>পরবর্তী লক্ষ্য: <strong>${toBn(coverage.nextMilestonePercent)}%</strong></span>
                 </div>
-              </div>
 
-              <!-- Daily Goal Ring & Target Presets -->
-              <div class="study-goal-col">
-                <div class="study-goal-ring-wrap">
-                  <svg class="study-goal-svg" viewBox="0 0 64 64" aria-hidden="true">
-                    <circle class="study-goal-track" cx="32" cy="32" r="${radius}" />
-                    <circle class="study-goal-arc ${goal.achieved ? 'achieved' : ''}" cx="32" cy="32" r="${radius}"
-                      stroke-dasharray="${circumference.toFixed(1)}"
-                      stroke-dashoffset="${dashOffset.toFixed(1)}" />
-                  </svg>
-                  <div class="study-goal-ring-label tabular-nums">
-                    <strong>${toBn(goal.todayCount)}</strong>
-                    <span>/${toBn(goal.target)}</span>
-                  </div>
-                </div>
-                <div class="study-goal-details">
-                  <div class="study-kicker">দৈনিক লক্ষ্য</div>
-                  <div class="study-goal-status">
-                    ${goal.achieved
-                      ? 'আলহামদুলিল্লাহ! আজকের লক্ষ্য পূরণ হয়েছে'
-                      : `আরও ${toBn(goal.remaining)}টি শব্দ অনুশীলন বাকি`}
-                  </div>
-                  <div class="study-goal-presets" role="group" aria-label="দৈনিক লক্ষ্য নির্বাচন">
-                    ${DAILY_GOAL_PRESETS.map((n) => `
-                      <button type="button" class="study-goal-preset-btn ${dailyGoalTarget === n ? 'active' : ''}" data-goal-target="${n}" aria-pressed="${dailyGoalTarget === n}">
-                        ${toBn(n)}
-                      </button>
-                    `).join('')}
-                  </div>
-                </div>
+                ${goalStripHtml}
+
+                ${!isSignedIn && typeof options.onLoginClick === 'function' ? `
+                  <button type="button" class="study-guest-save-hint study-guest-save-hint-card" id="study-card-login-hint">
+                    <span>প্রগ্রেস সংরক্ষণ করতে লগইন করুন</span>
+                    <span class="study-guest-save-cta">লগইন →</span>
+                  </button>
+                ` : ''}
               </div>
             </div>
           </section>
         `;
 
-        mountEl.querySelectorAll('.study-goal-preset-btn').forEach((btn) => {
-          btn.onclick = () => {
-            const nextVal = parseInt(btn.getAttribute('data-goal-target'), 10);
-            dailyGoalTarget = setDailyGoalTarget(nextVal);
-            draw();
-            if (typeof options.onGoalChange === 'function') options.onGoalChange(dailyGoalTarget);
+        if (actionBtn && typeof actionBtn.onClick === 'function') {
+          const btnEl = mountEl.querySelector(`#${actionBtnId}`);
+          if (btnEl) btnEl.onclick = () => actionBtn.onClick();
+        }
+
+        const openGoalBtn = mountEl.querySelector('#btn-open-daily-goal-modal');
+        if (openGoalBtn) {
+          openGoalBtn.onclick = () => {
+            openDailyGoalModal({
+              initialTarget: cycle.suggestedTarget,
+              onConfirm: () => {
+                draw();
+                if (typeof options.onGoalChange === 'function') {
+                  options.onGoalChange(getDailyGoalTarget());
+                }
+              }
+            });
           };
-        });
+        }
+
+        const cardLoginBtn = mountEl.querySelector('#study-card-login-hint');
+        if (cardLoginBtn && typeof options.onLoginClick === 'function') {
+          cardLoginBtn.onclick = () => options.onLoginClick();
+        }
       };
 
       draw();
@@ -1485,13 +1866,21 @@
   global.QuranStudyFeatures = {
     TOTAL_QURAN_TOKENS,
     DAILY_GOAL_PRESETS,
+    DAILY_GOAL_WINDOW_MS,
     JUZ_DIRECTORY,
     normalizeDigitsToAscii,
     parseSurahAyahJump,
     normalizeArabicForSearch,
     formatSpacedRoot,
     searchGlobalQuranWords,
+    isWordLearnedForCoverage,
     computeQuranCoverageStats,
+    getDailyGoalCycleState,
+    startDailyGoalCycleNow,
+    scheduleNextDailyGoal,
+    recordDailyGoalWordNow,
+    openDailyGoalModal,
+    renderAccountDailyGoalCard,
     getDailyGoalTarget,
     setDailyGoalTarget,
     getTodayWordCount,

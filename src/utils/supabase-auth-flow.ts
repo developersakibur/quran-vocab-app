@@ -206,3 +206,61 @@ export function translateSupabaseAuthErrorBn(errOrMessage: unknown): string {
   }
   return 'অনুরোধটি সম্পন্ন করা যায়নি। অনুগ্রহ করে তথ্য যাচাই করে আবার চেষ্টা করুন।';
 }
+
+export interface OfflineAuthUserSnapshot {
+  id: string;
+  email: string;
+  user_metadata?: {
+    full_name?: string;
+    name?: string;
+  };
+  cachedAt?: number;
+}
+
+/**
+ * Resolves the effective auth user across Supabase auth state events while offline or online.
+ * - Live session user always wins and refreshes cache.
+ * - Explicit local sign-out always clears user immediately (even offline).
+ * - When offline (or during offline INITIAL_SESSION with null session due to failed token refresh),
+ *   the cached user snapshot is preserved so users stay signed in offline.
+ */
+export function resolveOfflineAuthUser(params: {
+  event: string;
+  sessionUser: OfflineAuthUserSnapshot | null;
+  cachedUser: OfflineAuthUserSnapshot | null;
+  isOnline: boolean;
+  isExplicitSignOut: boolean;
+  hasStoredRefreshToken?: boolean;
+}): { user: OfflineAuthUserSnapshot | null; shouldClearCache: boolean; shouldSaveCache: boolean } {
+  if (params.isExplicitSignOut) {
+    return { user: null, shouldClearCache: true, shouldSaveCache: false };
+  }
+
+  if (params.sessionUser && params.sessionUser.id) {
+    return { user: params.sessionUser, shouldClearCache: false, shouldSaveCache: true };
+  }
+
+  // No session returned by Supabase SDK:
+  // If offline (or INITIAL_SESSION failed to refresh while a refresh token still exists), keep cached user!
+  if (!params.isOnline) {
+    return {
+      user: params.cachedUser && params.cachedUser.id ? params.cachedUser : null,
+      shouldClearCache: false,
+      shouldSaveCache: false,
+    };
+  }
+
+  if (params.event === 'INITIAL_SESSION' && params.hasStoredRefreshToken && params.cachedUser && params.cachedUser.id) {
+    return {
+      user: params.cachedUser,
+      shouldClearCache: false,
+      shouldSaveCache: false,
+    };
+  }
+
+  if (params.event === 'SIGNED_OUT') {
+    return { user: null, shouldClearCache: true, shouldSaveCache: false };
+  }
+
+  return { user: null, shouldClearCache: false, shouldSaveCache: false };
+}

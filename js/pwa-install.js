@@ -51,12 +51,24 @@
     btn.style.display = 'none';
   }
 
-  function updateOfflineBanner() {
-    const banner = document.getElementById('pwa-offline-banner');
-    if (!banner) return;
-    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
-    banner.classList.toggle('visible', !online);
-    banner.setAttribute('aria-hidden', online ? 'true' : 'false');
+  function updateNetworkIndicators() {
+    const online = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+
+    const topbarOfflineBtn = document.getElementById('topbar-offline-indicator');
+    if (topbarOfflineBtn) {
+      topbarOfflineBtn.style.display = online ? 'none' : 'inline-flex';
+      topbarOfflineBtn.setAttribute('aria-hidden', online ? 'true' : 'false');
+    }
+
+    const sidebarBadge = document.getElementById('sidebar-network-badge');
+    const sidebarLabel = document.getElementById('sidebar-network-label');
+    if (sidebarBadge) {
+      sidebarBadge.classList.toggle('is-online', online);
+      sidebarBadge.classList.toggle('is-offline', !online);
+    }
+    if (sidebarLabel) {
+      sidebarLabel.textContent = online ? 'অনলাইন' : 'অফলাইন';
+    }
   }
 
   async function triggerInstall() {
@@ -96,13 +108,27 @@
   function init() {
     detectEnvironment();
     updateInstallButtonUI();
-    updateOfflineBanner();
+    updateNetworkIndicators();
 
     const btn = document.getElementById('sidebar-install-btn');
     if (btn && !btn.dataset.pwaBound) {
       btn.dataset.pwaBound = '1';
       btn.addEventListener('click', () => {
         triggerInstall();
+      });
+    }
+
+    const topbarOfflineBtn = document.getElementById('topbar-offline-indicator');
+    if (topbarOfflineBtn && !topbarOfflineBtn.dataset.offlineBound) {
+      topbarOfflineBtn.dataset.offlineBound = '1';
+      topbarOfflineBtn.addEventListener('click', () => {
+        if (window.UIOverlay && typeof window.UIOverlay.toast === 'function') {
+          window.UIOverlay.toast({
+            message: 'আপনি এখন অফলাইনে আছেন — সংরক্ষিত ডাটা ব্যবহৃত হচ্ছে',
+            type: 'info',
+            duration: 2400
+          });
+        }
       });
     }
   }
@@ -119,8 +145,8 @@
     updateInstallButtonUI();
   });
 
-  window.addEventListener('online', updateOfflineBanner);
-  window.addEventListener('offline', updateOfflineBanner);
+  window.addEventListener('online', updateNetworkIndicators);
+  window.addEventListener('offline', updateNetworkIndicators);
 
   window.PWAInstall = {
     init,
@@ -128,7 +154,7 @@
     syncUI: () => {
       detectEnvironment();
       updateInstallButtonUI();
-      updateOfflineBanner();
+      updateNetworkIndicators();
     }
   };
 
