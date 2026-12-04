@@ -1488,6 +1488,10 @@
     hideMeaningsMode: false,
     searchInitialQuery: '',
     selectedRoot: null,
+    selectedTopicId: null,
+    bookmarkFolderFilter: 'all',
+    bookmarkAddFolderOpen: false,
+    bookmarkOpenDrawerWordId: null,
     activeSurahEnsureRendered: null,
     activeSurahTotalAyahs: 0
   };
@@ -1521,6 +1525,8 @@
       state.searchInitialQuery = typeof params.query === 'string' ? params.query : '';
     } else if (viewName === 'roots') {
       state.selectedRoot = typeof params.root === 'string' ? params.root : null;
+    } else if (viewName === 'topics') {
+      state.selectedTopicId = typeof params.topicId === 'string' && params.topicId ? params.topicId : null;
     }
 
     // Build URL hash
@@ -1540,6 +1546,8 @@
       hash = state.searchInitialQuery ? `#search=${encodeURIComponent(state.searchInitialQuery)}` : '#search';
     } else if (viewName === 'roots') {
       hash = state.selectedRoot ? `#roots=${encodeURIComponent(state.selectedRoot)}` : '#roots';
+    } else if (viewName === 'topics') {
+      hash = state.selectedTopicId ? `#topics=${encodeURIComponent(state.selectedTopicId)}` : '#topics';
     } else if (viewName === 'learned') hash = '#learned';
     else if (viewName === 'frequent') hash = '#frequent';
     else if (viewName === 'bookmarks') hash = '#bookmarks';
@@ -1630,6 +1638,9 @@
     } else if (hash === '#roots' || hash.startsWith('#roots=')) {
       const root = hash.startsWith('#roots=') ? decodeURIComponent(hash.slice('#roots='.length)) : null;
       navigateTo('roots', { root }, pushState);
+    } else if (hash === '#topics' || hash.startsWith('#topics=')) {
+      const topicId = hash.startsWith('#topics=') ? decodeURIComponent(hash.slice('#topics='.length)) : null;
+      navigateTo('topics', { topicId }, pushState);
     } else if (hash.startsWith('#practice')) {
       const queryStr = hash.split('?')[1] || '';
       const urlParams = new URLSearchParams(queryStr);
@@ -1741,6 +1752,9 @@
     if (state.currentView !== 'word' && window.WordShareCard && typeof window.WordShareCard.close === 'function') {
       window.WordShareCard.close();
     }
+    if (window.AyahShareCard && typeof window.AyahShareCard.close === 'function') {
+      window.AyahShareCard.close();
+    }
 
     switch (state.currentView) {
       case 'surahs':
@@ -1803,6 +1817,14 @@
         if (eyebrowEl) eyebrowEl.textContent = 'কুরআনিক আরবি রুট ও ক্রিয়ার রূপ';
         document.getElementById('view-roots').classList.add('active');
         renderRootExplorerPageView();
+        break;
+
+      case 'topics':
+        if (backBtn) backBtn.style.display = 'grid';
+        if (titleEl) titleEl.textContent = 'বিষয়ভিত্তিক আয়াত';
+        if (eyebrowEl) eyebrowEl.textContent = 'কুরআনের নির্বাচিত বিষয় ও আয়াত';
+        document.getElementById('view-topics').classList.add('active');
+        renderTopicsPageView();
         break;
 
       case 'bookmarks':
@@ -1919,6 +1941,13 @@
         tabJuz.onclick = () => {
           state.directoryMode = 'juz';
           syncDirectoryModeUI();
+        };
+      }
+
+      const openTopicsBtn = document.getElementById('btn-open-topics');
+      if (openTopicsBtn) {
+        openTopicsBtn.onclick = () => {
+          navigateTo('topics', { topicId: null });
         };
       }
 
@@ -2170,9 +2199,37 @@
       `;
     }
 
+    function syncTajweedUI() {
+      const Tajweed = window.TajweedEngine;
+      const enabled = Boolean(Tajweed && Tajweed.isEnabled());
+      const tjBtn = document.getElementById('cta-tajweed-surah');
+      if (tjBtn) {
+        tjBtn.classList.toggle('active', enabled);
+        tjBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      }
+      const legendMount = document.getElementById('surah-tajweed-legend-mount');
+      if (legendMount) {
+        legendMount.innerHTML = enabled && Tajweed ? Tajweed.renderLegendHtml() : '';
+      }
+      if (container) {
+        container.querySelectorAll('.word-token').forEach((tokenEl) => {
+          const arEl = tokenEl.querySelector('.word-token-ar');
+          if (!arEl) return;
+          const rawAr = tokenEl.dataset.rawArabic || arEl.textContent || '';
+          const nextAr = tokenEl.dataset.nextArabic || '';
+          if (enabled && Tajweed) {
+            arEl.innerHTML = Tajweed.highlightTajweedHtml(rawAr, nextAr);
+          } else {
+            arEl.textContent = rawAr;
+          }
+        });
+      }
+    }
+
     // 1. Instant Cache: If already rendered for this surah, do not wipe out or reload
     if (state.currentlyRenderedSurahId === surahNumber && container.children.length > 0) {
       syncHideMeaningsBtnUI();
+      syncTajweedUI();
       if (window.QuranStudyFeatures && window.QuranStudyFeatures.sideScrubber) {
         window.QuranStudyFeatures.sideScrubber.attach(
           surahNumber,
@@ -2218,12 +2275,17 @@
 
     container.innerHTML = '<div class="loading-spinner" style="margin:40px auto"></div>';
 
+    const surahNameBnDisplay = surahMeta
+      ? (surahMeta.name_bn_script || surahMeta.name_transliteration || `সূরা ${toBnNumber(surahNumber)}`)
+      : `সূরা ${toBnNumber(surahNumber)}`;
+
     if (surahMeta) {
-      const sName = surahMeta.name_bn_script || surahMeta.name_transliteration;
+      const sName = surahNameBnDisplay;
       const isMakki = surahMeta.revelationType === 'makki';
       const revIcon = isMakki ? (Icons.kaaba || '') : (Icons.mosque || '');
       const revLabel = isMakki ? 'মাক্কী সূরা' : 'মাদানী সূরা';
       const meaningText = surahMeta.name_translation_bn || surahMeta.name_bn || '';
+      const tajweedOn = Boolean(window.TajweedEngine && window.TajweedEngine.isEnabled());
 
       banner.innerHTML = `
         <div class="surah-hero-top">
@@ -2254,10 +2316,23 @@
             <span>${state.hideMeaningsMode ? 'অর্থ দেখান' : 'অর্থ লুকান'}</span>
           </button>
         </div>
-        <div class="surah-hold-tip">
-          <span class="icon">${Icons.speaker}</span>
-          <span>শব্দে চেপে ধরলে অডিও · ট্যাপ করলে বিস্তারিত</span>
+        <div class="surah-hold-tip surah-hold-tip-split">
+          <div class="surah-hold-tip-left">
+            <span class="icon">${Icons.speaker}</span>
+            <span>চেপে ধরলে অডিও · ট্যাপে বিস্তারিত</span>
+          </div>
+          <button
+            type="button"
+            class="tajweed-toggle-btn ${tajweedOn ? 'active' : ''}"
+            id="cta-tajweed-surah"
+            aria-pressed="${tajweedOn ? 'true' : 'false'}"
+            title="তাজবীদ কালার মোড চালু বা বন্ধ করুন"
+          >
+            <span class="tajweed-toggle-dot" aria-hidden="true"></span>
+            <span>তাজবীদ</span>
+          </button>
         </div>
+        <div id="surah-tajweed-legend-mount">${tajweedOn && window.TajweedEngine ? window.TajweedEngine.renderLegendHtml() : ''}</div>
       `;
 
       const recBtn = document.getElementById('cta-recitation-surah');
@@ -2289,6 +2364,14 @@
           syncHideMeaningsBtnUI();
         };
       }
+
+      const tjBtn = document.getElementById('cta-tajweed-surah');
+      if (tjBtn && window.TajweedEngine) {
+        tjBtn.onclick = () => {
+          window.TajweedEngine.setEnabled(!window.TajweedEngine.isEnabled());
+          syncTajweedUI();
+        };
+      }
     }
 
     try {
@@ -2301,7 +2384,7 @@
         card.className = 'ayah-card';
         card.id = `ayah-card-${ayah.surah}-${ayah.ayah}`;
 
-        // Header: Ayah badge and audio play
+        // Header: Ayah badge, Copy, Share Card, Quiz, and Audio Play
         const header = document.createElement('div');
         header.className = 'ayah-meta-header';
         header.innerHTML = `
@@ -2309,14 +2392,54 @@
             <span class="icon">${Icons.book}</span> আয়াত ${toBnNumber(ayah.surah)}:${toBnNumber(ayah.ayah)}
           </div>
           <div class="ayah-actions">
-            <button class="ayah-quiz-btn" aria-label="এই আয়াতের শব্দ কুইজ" title="এই আয়াতের শব্দ কুইজ">
+            <button type="button" class="ayah-icon-btn ayah-copy-btn" aria-label="আয়াত কপি করুন" title="আয়াত ও বাংলা অনুবাদ কপি করুন">
+              <span class="icon">${Icons.copy || ''}</span>
+            </button>
+            <button type="button" class="ayah-icon-btn ayah-share-btn" aria-label="আয়াত শেয়ার কার্ড" title="আয়াত শেয়ার কার্ড তৈরি করুন">
+              <span class="icon">${Icons.share || ''}</span>
+            </button>
+            <button type="button" class="ayah-quiz-btn" aria-label="এই আয়াতের শব্দ কুইজ" title="এই আয়াতের শব্দ কুইজ">
               <span class="icon">${Icons.target}</span> কুইজ
             </button>
-            <button class="ayah-audio-btn" aria-label="আয়াত তিলাওয়াত শুনুন" title="এই আয়াত থেকে তিলাওয়াত শুনুন (শব্দ সিঙ্কসহ)">
+            <button type="button" class="ayah-audio-btn" aria-label="আয়াত তিলাওয়াত শুনুন" title="এই আয়াত থেকে তিলাওয়াত শুনুন (শব্দ সিঙ্কসহ)">
               <span class="icon">${Icons.speaker}</span>
             </button>
           </div>
         `;
+
+        const ayahSharePayload = {
+          surah: ayah.surah,
+          ayah: ayah.ayah,
+          surahNameBn: surahNameBnDisplay,
+          arabic: ayah.arabic,
+          translationBn: ayah.translation_bn
+        };
+
+        const copyBtn = header.querySelector('.ayah-copy-btn');
+        if (copyBtn && window.AyahShareCard) {
+          copyBtn.onclick = async (e) => {
+            e.stopPropagation();
+            const ok = await window.AyahShareCard.copyAyahText(ayahSharePayload);
+            if (ok) {
+              copyBtn.classList.add('is-copied');
+              copyBtn.innerHTML = `<span class="icon">${Icons.check || '✓'}</span>`;
+              setTimeout(() => {
+                if (copyBtn.isConnected) {
+                  copyBtn.classList.remove('is-copied');
+                  copyBtn.innerHTML = `<span class="icon">${Icons.copy || ''}</span>`;
+                }
+              }, 1500);
+            }
+          };
+        }
+
+        const shareBtn = header.querySelector('.ayah-share-btn');
+        if (shareBtn && window.AyahShareCard) {
+          shareBtn.onclick = (e) => {
+            e.stopPropagation();
+            window.AyahShareCard.open(ayahSharePayload);
+          };
+        }
 
         const quizBtn = header.querySelector('.ayah-quiz-btn');
         if (quizBtn) {
@@ -2337,20 +2460,27 @@
         wordsFlow.className = 'ayah-words-flow';
 
         const words = (ayah.words || []).slice().sort((a, b) => a.position - b.position);
-        words.forEach((w) => {
+        const Tajweed = window.TajweedEngine;
+        const tjActive = Boolean(Tajweed && Tajweed.isEnabled());
+
+        words.forEach((w, idx) => {
           const token = document.createElement('div');
           let typeClass = 'type-noun';
           if (w.word_type === 'VERB') typeClass = 'type-verb';
           else if (w.word_type === 'ADJECTIVE') typeClass = 'type-adjective';
           else if (w.word_type === 'PARTICLE') typeClass = 'type-particle';
 
+          const nextAr = words[idx + 1] ? words[idx + 1].arabic : '';
           token.className = `word-token ${typeClass}`;
           token.id = `word-token-${w.key.replace(/:/g, '-')}`;
           token.dataset.key = w.key;
+          token.dataset.rawArabic = w.arabic;
+          token.dataset.nextArabic = nextAr;
           token.title = 'চেপে ধরে রাখুন অডিও শুনতে';
 
+          const renderedArabic = tjActive ? Tajweed.highlightTajweedHtml(w.arabic, nextAr) : w.arabic;
           token.innerHTML = `
-            <span class="word-token-ar">${w.arabic}</span>
+            <span class="word-token-ar">${renderedArabic}</span>
             <span class="word-token-bn">${w.meaning_bn || ''}</span>
           `;
 
@@ -7531,6 +7661,70 @@
   // BOOKMARKS VIEW (SIDEBAR-ONLY — TAPPING OPENS SINGLE WORD PAGE)
   // ============================================================
 
+  async function startBookmarkFolderFlashcards(bookmarkRows, folderLabel) {
+    if (!Array.isArray(bookmarkRows) || bookmarkRows.length === 0) return;
+
+    const surahCache = new Map();
+    const deckWords = [];
+    for (const bm of bookmarkRows) {
+      const [sStr, aStr] = String(bm.word_id || '1:1:1').split(':');
+      const sNum = parseInt(sStr, 10) || 1;
+      const aNum = parseInt(aStr, 10) || 1;
+      let arabic = bm.arabic || '';
+      let meaningBn = bm.meaning_bn || '';
+      let rootVal = bm.root || '';
+      let ayahArabic = '';
+      let ayahTransBn = '';
+
+      try {
+        if (!surahCache.has(sNum)) {
+          surahCache.set(sNum, await QuranDB.loadSurah(sNum));
+        }
+        const sData = surahCache.get(sNum);
+        const foundAyah = sData && Array.isArray(sData.ayahs)
+          ? sData.ayahs.find((item) => parseInt(item.ayah, 10) === aNum)
+          : null;
+        if (foundAyah) {
+          ayahArabic = foundAyah.arabic || '';
+          ayahTransBn = foundAyah.translation_bn || '';
+          const foundWord = (foundAyah.words || []).find((wd) => wd.key === bm.word_id);
+          if (foundWord) {
+            if (!arabic) arabic = foundWord.arabic || '';
+            if (!meaningBn) meaningBn = foundWord.meaning_bn || '';
+            if (!rootVal) rootVal = foundWord.root || '';
+          }
+        }
+      } catch (_e) {}
+
+      deckWords.push({
+        key: bm.word_id,
+        arabic,
+        meaning_bn: meaningBn,
+        root: rootVal,
+        verse_key: `${sNum}:${aNum}`,
+        surah: sNum,
+        ayah: aNum,
+        ayah_arabic: ayahArabic,
+        ayah_translation_bn: ayahTransBn
+      });
+    }
+
+    state.currentView = 'practice';
+    state.practiceEngine = 'flashcard';
+    state.practiceSurah = null;
+    state.practiceAyah = null;
+    document.querySelectorAll('.app-view').forEach((el) => el.classList.remove('active'));
+    document.getElementById('view-practice').classList.add('active');
+    const hub = document.getElementById('practice-hub-container');
+    const stage = document.getElementById('practice-drill-stage');
+    if (hub) hub.style.display = 'none';
+    if (stage) stage.style.display = 'flex';
+    const backBtn = document.getElementById('topbar-back-btn');
+    if (backBtn) backBtn.style.display = 'grid';
+    setPracticeTopbar('বুকমার্ক ফ্ল্যাশকার্ড', folderLabel || 'সংরক্ষিত শব্দ');
+    await startPracticeDrill('flashcard', null, null, deckWords);
+  }
+
   async function renderBookmarksView() {
     const listEl = document.getElementById('bookmarks-list');
     listEl.innerHTML = '<div class="loading-spinner" style="margin:40px auto"></div>';
@@ -7551,20 +7745,219 @@
       return;
     }
 
+    // Hydrate any bookmark records missing arabic/meaning_bn directly from offline Surah data
+    const missingSurahs = new Set();
+    bookmarks.forEach((bm) => {
+      if (!bm.arabic || !bm.meaning_bn) {
+        const sNum = parseInt(String(bm.word_id || '').split(':')[0], 10);
+        if (sNum) missingSurahs.add(sNum);
+      }
+    });
+    if (missingSurahs.size > 0) {
+      const sMap = new Map();
+      await Promise.all(
+        Array.from(missingSurahs).map(async (sNum) => {
+          try {
+            const sData = await QuranDB.loadSurah(sNum);
+            if (sData && Array.isArray(sData.ayahs)) sMap.set(sNum, sData.ayahs);
+          } catch (_e) {}
+        })
+      );
+      bookmarks.forEach((bm) => {
+        if (bm.arabic && bm.meaning_bn) return;
+        const [sStr, aStr] = String(bm.word_id || '').split(':');
+        const ayahs = sMap.get(parseInt(sStr, 10));
+        if (!ayahs) return;
+        const ay = ayahs.find((x) => Number(x.ayah) === parseInt(aStr, 10));
+        const wd = ay && Array.isArray(ay.words) ? ay.words.find((w) => w.key === bm.word_id) : null;
+        if (wd) {
+          if (!bm.arabic) bm.arabic = wd.arabic || '';
+          if (!bm.meaning_bn) bm.meaning_bn = wd.meaning_bn || '';
+        }
+      });
+    }
+
+    const BF = window.BookmarkFolders;
+    const folders = BF ? BF.getFolders() : [];
+    const folderMap = new Map(folders.map((f) => [f.id, f]));
+    if (state.bookmarkFolderFilter !== 'all' && !folderMap.has(state.bookmarkFolderFilter)) {
+      state.bookmarkFolderFilter = 'all';
+    }
+    const counts = BF ? BF.countWordsPerFolder(bookmarks) : { all: bookmarks.length };
+    const filteredBookmarks = BF
+      ? BF.filterBookmarksByFolder(bookmarks, state.bookmarkFolderFilter)
+      : bookmarks;
+    const activeFolderObj = state.bookmarkFolderFilter === 'all'
+      ? null
+      : folderMap.get(state.bookmarkFolderFilter);
+
+    // 1. Custom Folder Filter Strip (horizontally scrollable tabs + always-visible "+ নতুন" button)
+    if (BF) {
+      const barWrap = document.createElement('div');
+      barWrap.className = 'bm-folder-bar-wrap';
+
+      const folderBar = document.createElement('div');
+      folderBar.className = 'bm-folder-bar';
+      folderBar.setAttribute('role', 'tablist');
+      folderBar.setAttribute('aria-label', 'বুকমার্ক ফোল্ডার ফিল্টার');
+
+      const allChip = document.createElement('button');
+      allChip.type = 'button';
+      allChip.className = `bm-folder-chip ${state.bookmarkFolderFilter === 'all' ? 'active' : ''}`;
+      allChip.dataset.folderId = 'all';
+      allChip.innerHTML = `<span>সব</span><span class="bm-folder-count tabular-nums">${toBnNumber(counts.all || 0)}</span>`;
+      allChip.onclick = () => {
+        state.bookmarkFolderFilter = 'all';
+        state.bookmarkOpenDrawerWordId = null;
+        renderBookmarksView();
+      };
+      folderBar.appendChild(allChip);
+
+      folders.forEach((f) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `bm-folder-chip ${state.bookmarkFolderFilter === f.id ? 'active' : ''}`;
+        chip.dataset.folderId = f.id;
+        chip.innerHTML = `
+          <span class="icon">${Icons.folder || ''}</span>
+          <span>${f.name}</span>
+          <span class="bm-folder-count tabular-nums">${toBnNumber(counts[f.id] || 0)}</span>
+        `;
+        chip.onclick = () => {
+          state.bookmarkFolderFilter = f.id;
+          state.bookmarkOpenDrawerWordId = null;
+          renderBookmarksView();
+        };
+        folderBar.appendChild(chip);
+      });
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = `bm-folder-chip bm-folder-add-btn ${state.bookmarkAddFolderOpen ? 'active' : ''}`;
+      addBtn.id = 'btn-bm-new-folder';
+      addBtn.innerHTML = `<span class="icon">${Icons.plus || '+'}</span><span>নতুন</span>`;
+      addBtn.onclick = () => {
+        state.bookmarkAddFolderOpen = !state.bookmarkAddFolderOpen;
+        renderBookmarksView();
+        if (state.bookmarkAddFolderOpen) {
+          setTimeout(() => {
+            const inp = document.getElementById('bm-new-folder-input');
+            if (inp) inp.focus();
+          }, 30);
+        }
+      };
+
+      barWrap.appendChild(folderBar);
+      barWrap.appendChild(addBtn);
+      listEl.appendChild(barWrap);
+
+      // Inline create-folder row (replaces browser prompt)
+      if (state.bookmarkAddFolderOpen) {
+        const addForm = document.createElement('form');
+        addForm.className = 'bm-folder-add-row';
+        addForm.id = 'bm-new-folder-form';
+        addForm.innerHTML = `
+          <input
+            type="text"
+            class="bm-folder-input"
+            id="bm-new-folder-input"
+            placeholder="নতুন ফোল্ডারের নাম লিখুন (যেমন: রমযান, সূরা মূলক)…"
+            maxlength="32"
+            autocomplete="off"
+            aria-label="নতুন ফোল্ডারের নাম"
+          >
+          <button type="submit" class="bm-folder-save-btn" id="btn-bm-save-folder">তৈরি</button>
+          <button type="button" class="bm-folder-cancel-btn" id="btn-bm-cancel-folder" aria-label="বাতিল">
+            <span class="icon">${Icons.close || '✕'}</span>
+          </button>
+        `;
+        addForm.onsubmit = (e) => {
+          e.preventDefault();
+          const inp = addForm.querySelector('#bm-new-folder-input');
+          const res = BF.createFolder(inp ? inp.value : '');
+          if (!res.ok) {
+            showToast(res.reason || 'সঠিক নাম লিখুন');
+            return;
+          }
+          state.bookmarkAddFolderOpen = false;
+          state.bookmarkFolderFilter = res.folder.id;
+          renderBookmarksView();
+          showToast(`“${res.folder.name}” ফোল্ডার তৈরি হয়েছে`);
+        };
+        const cancelBtn = addForm.querySelector('#btn-bm-cancel-folder');
+        if (cancelBtn) {
+          cancelBtn.onclick = () => {
+            state.bookmarkAddFolderOpen = false;
+            renderBookmarksView();
+          };
+        }
+        listEl.appendChild(addForm);
+      }
+    }
+
+    // 2. Compact Summary + Folder Flashcard Action Row
     const summaryBar = document.createElement('div');
-    summaryBar.className = 'bookmarks-simple-header tabular-nums';
+    summaryBar.className = 'bookmarks-simple-header bm-action-strip tabular-nums';
+    const activeName = activeFolderObj ? activeFolderObj.name : 'সব সংরক্ষিত শব্দ';
+    const canDeleteFolder = Boolean(activeFolderObj && !activeFolderObj.system && BF);
     summaryBar.innerHTML = `
-      <span>মোট সংরক্ষিত: <strong>${formatBnInt(bookmarks.length)}টি শব্দ</strong></span>
-      <span aria-hidden="true">·</span>
-      <span>বিস্তারিত দেখতে শব্দে ট্যাপ করুন</span>
+      <div class="bm-summary-left">
+        <span>${activeName}: <strong>${formatBnInt(filteredBookmarks.length)}টি</strong></span>
+        ${canDeleteFolder ? `<button type="button" class="bm-delete-folder-link" id="btn-bm-delete-folder">ফোল্ডার মুছুন</button>` : ''}
+      </div>
+      <button type="button" class="bm-flashcard-btn" id="btn-bm-flashcard" ${filteredBookmarks.length === 0 ? 'disabled' : ''}>
+        <span class="icon">${Icons.layers || Icons.book}</span>
+        <span>ফ্ল্যাশকার্ড</span>
+      </button>
     `;
+
+    const fcBtn = summaryBar.querySelector('#btn-bm-flashcard');
+    if (fcBtn) {
+      fcBtn.onclick = () => {
+        if (filteredBookmarks.length === 0) return;
+        startBookmarkFolderFlashcards(filteredBookmarks, activeName);
+      };
+    }
+
+    const delFolderBtn = summaryBar.querySelector('#btn-bm-delete-folder');
+    if (delFolderBtn && canDeleteFolder) {
+      delFolderBtn.onclick = async () => {
+        if (window.UIOverlay && typeof window.UIOverlay.confirm === 'function') {
+          const ok = await window.UIOverlay.confirm({
+            title: 'ফোল্ডার মুছুন',
+            message: `“${activeFolderObj.name}” ফোল্ডারটি মুছে ফেলবেন? শব্দগুলো সংরক্ষিত তালিকাতেই থাকবে।`,
+            confirmText: 'হ্যাঁ, মুছুন',
+            cancelText: 'বাতিল',
+            type: 'warning'
+          });
+          if (!ok) return;
+        }
+        BF.deleteFolder(activeFolderObj.id);
+        state.bookmarkFolderFilter = 'all';
+        renderBookmarksView();
+        showToast('ফোল্ডার মুছে ফেলা হয়েছে');
+      };
+    }
     listEl.appendChild(summaryBar);
+
+    if (filteredBookmarks.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'card bookmarks-empty-card';
+      emptyBox.style.padding = '26px 18px';
+      emptyBox.innerHTML = `
+        <span class="icon bookmarks-empty-icon">${Icons.folder || Icons.star}</span>
+        <h3 class="bookmarks-empty-title" style="font-size:0.96rem">এই ফোল্ডারে এখনো কোনো শব্দ নেই</h3>
+        <p class="bookmarks-empty-desc">“সব” ট্যাবে গিয়ে যেকোনো শব্দের ফোল্ডার আইকনে ট্যাপ করে এই ফোল্ডারে যুক্ত করুন।</p>
+      `;
+      listEl.appendChild(emptyBox);
+      return;
+    }
 
     const tableWrap = document.createElement('div');
     tableWrap.className = 'bookmarks-table-wrap bookmarks-table-simple';
 
     const headerRow = document.createElement('div');
-    headerRow.className = 'bookmark-list-header bookmark-list-header-simple';
+    headerRow.className = 'bookmark-list-header bookmark-list-header-simple bm-has-folders';
     headerRow.innerHTML = `
       <span class="bm-hdr-ar">আরবী</span>
       <span class="bm-hdr-bn">বাংলা অর্থ</span>
@@ -7572,14 +7965,22 @@
     `;
     tableWrap.appendChild(headerRow);
 
-    bookmarks.forEach((bm) => {
+    filteredBookmarks.forEach((bm) => {
+      const rowWrap = document.createElement('div');
+      rowWrap.className = 'bm-row-wrapper';
+
       const card = document.createElement('div');
-      card.className = 'card bookmark-row-card bookmark-row-simple';
+      card.className = 'card bookmark-row-card bookmark-row-simple bm-has-folders';
       card.dataset.wordId = bm.word_id;
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
 
       const [s, a, w = '1'] = String(bm.word_id || '1:1:1').split(':');
+      const assignedIds = BF ? BF.getWordFolderIds(bm.word_id) : [];
+      const assignedNames = assignedIds
+        .map((fid) => (folderMap.get(fid) ? folderMap.get(fid).name : null))
+        .filter(Boolean);
+      const isDrawerOpen = state.bookmarkOpenDrawerWordId === bm.word_id;
 
       card.innerHTML = `
         <div class="bookmark-col-ar">
@@ -7588,8 +7989,12 @@
         </div>
         <div class="bookmark-col-bn">
           <div class="bookmark-meaning-text">${bm.meaning_bn || '—'}</div>
+          ${assignedNames.length > 0 ? `<div class="bm-folder-tag-text">${assignedNames.join(' · ')}</div>` : ''}
         </div>
         <div class="bookmark-col-actions">
+          <button type="button" class="topbar-btn btn-bm-folder ${assignedNames.length > 0 || isDrawerOpen ? 'has-folder' : ''}" aria-label="${bm.arabic} ফোল্ডারে রাখুন" title="ফোল্ডারে রাখুন">
+            <span class="icon">${Icons.folder || ''}</span>
+          </button>
           <button type="button" class="topbar-btn btn-bm-audio" aria-label="${bm.arabic} উচ্চারণ শুনুন" title="উচ্চারণ শুনুন">
             <span class="icon">${Icons.speaker}</span>
           </button>
@@ -7604,6 +8009,15 @@
         attachWordTokenHoldAndClick(bmAr, bm.word_id, () => {
           navigateTo('word', { wordId: bm.word_id });
         });
+      }
+
+      const folderBtn = card.querySelector('.btn-bm-folder');
+      if (folderBtn && BF) {
+        folderBtn.onclick = (e) => {
+          e.stopPropagation();
+          state.bookmarkOpenDrawerWordId = isDrawerOpen ? null : bm.word_id;
+          renderBookmarksView();
+        };
       }
 
       const audioBtn = card.querySelector('.btn-bm-audio');
@@ -7646,7 +8060,41 @@
         };
       }
 
-      tableWrap.appendChild(card);
+      rowWrap.appendChild(card);
+
+      // Inline Folder Assignment Drawer when toggled
+      if (isDrawerOpen && BF) {
+        const drawer = document.createElement('div');
+        drawer.className = 'bm-folder-assign-drawer';
+        drawer.innerHTML = `
+          <span class="bm-drawer-label">ফোল্ডার বাছাই করুন:</span>
+          <div class="bm-drawer-chips">
+            ${folders
+              .map((f) => {
+                const checked = assignedIds.includes(f.id);
+                return `
+                  <button type="button" class="bm-drawer-chip ${checked ? 'selected' : ''}" data-fid="${f.id}" aria-pressed="${checked ? 'true' : 'false'}">
+                    <span class="icon">${checked ? (Icons.check || '✓') : (Icons.plus || '+')}</span>
+                    <span>${f.name}</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        `;
+        drawer.querySelectorAll('.bm-drawer-chip').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const fid = btn.dataset.fid;
+            if (!fid) return;
+            BF.toggleWordInFolder(bm.word_id, fid);
+            renderBookmarksView();
+          };
+        });
+        rowWrap.appendChild(drawer);
+      }
+
+      tableWrap.appendChild(rowWrap);
     });
 
     listEl.appendChild(tableWrap);
@@ -8010,6 +8458,19 @@
     });
   }
 
+  async function renderTopicsPageView() {
+    const container = document.getElementById('topics-view-container');
+    if (!container || !window.TopicsView) return;
+    await window.TopicsView.render(container, {
+      topicId: state.selectedTopicId,
+      onSelectTopic: (topicId) => navigateTo('topics', { topicId }),
+      onBackToTopics: () => navigateTo('topics', { topicId: null }),
+      onOpenSurahAyah: (surah, ayah) => navigateTo('ayahs', { surah, scrollToAyah: ayah }),
+      onOpenWord: (wordKey) => navigateTo('word', { wordId: wordKey }),
+      onPlayWordAudio: (wordKey, btn) => playWordAudio(wordKey, btn)
+    });
+  }
+
   // ============================================================
   // APP INITIALIZATION
   // ============================================================
@@ -8026,6 +8487,8 @@
         } else if (state.currentView === 'ayahs') {
           // Go back to Surah list
           navigateTo('surahs');
+        } else if (state.currentView === 'topics' && state.selectedTopicId) {
+          navigateTo('topics', { topicId: null });
         } else if (state.currentView === 'practice' && state.practiceEngine) {
           if (state.practiceEngine === 'mcq-list') {
             navigateTo('practice', {

@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=57">
+  <link rel="stylesheet" href="css/style.css?v=58">
 </head>
 <body>
 
@@ -89,6 +89,14 @@
           <span class="sidebar-item-text">
             <strong>সূরা তালিকা</strong>
             <small>১১৪টি সূরার আয়াত ও শব্দার্থ</small>
+          </span>
+        </button>
+
+        <button type="button" class="sidebar-menu-item" id="sidebar-nav-topics" data-nav="topics">
+          <span class="sidebar-item-icon" id="sidebar-icon-topics"></span>
+          <span class="sidebar-item-text">
+            <strong>বিষয়ভিত্তিক আয়াত</strong>
+            <small>দোয়া, নামায, সাবরসহ ১৪টি বিষয়</small>
           </span>
         </button>
 
@@ -282,10 +290,16 @@
           পারা
         </button>
       </div>
-      <button type="button" class="dir-global-search-btn" id="btn-open-global-search" aria-label="গ্লোবাল শব্দ ও অর্থ সার্চ খুলুন">
-        <span class="icon" id="icon-dir-word-search"></span>
-        <span>শব্দ সার্চ</span>
-      </button>
+      <div class="dir-quick-actions">
+        <button type="button" class="dir-global-search-btn dir-topics-btn" id="btn-open-topics" aria-label="বিষয়ভিত্তিক কুরআনের আয়াত খুলুন">
+          <span class="icon" id="icon-dir-topics"></span>
+          <span>বিষয়</span>
+        </button>
+        <button type="button" class="dir-global-search-btn" id="btn-open-global-search" aria-label="গ্লোবাল শব্দ ও অর্থ সার্চ খুলুন">
+          <span class="icon" id="icon-dir-word-search"></span>
+          <span>শব্দ সার্চ</span>
+        </button>
+      </div>
     </div>
 
     <!-- Surah Directory Summary Stats Bar -->
@@ -416,6 +430,15 @@
   </main>
 
   <!-- ============================================================
+       VIEW 5F: THEMATIC QURAN AYAHS (বিষয়ভিত্তিক কুরআনের আয়াত)
+       ============================================================ -->
+  <main class="app-view" id="view-topics">
+    <div class="practice-container">
+      <div id="topics-view-container"></div>
+    </div>
+  </main>
+
+  <!-- ============================================================
        VIEW 6: ACCOUNT & PROGRESS DASHBOARD (একাউন্ট ড্যাশবোর্ড)
        ============================================================ -->
   <main class="app-view" id="view-account">
@@ -517,7 +540,7 @@
   <div class="toast" id="toast"></div>
 
   <!-- Scripts -->
-  <script src="js/icons.js?v=55"></script>
+  <script src="js/icons.js?v=58"></script>
   <script src="js/lib/d3.min.js?v=35"></script>
   <script src="js/lib/supabase-bundle.js?v=35"></script>
   <script src="js/supabase-config.js?v=35"></script>
@@ -539,8 +562,12 @@
   <script src="js/ayah-quiz-roadmap.js?v=45"></script>
   <script src="js/audio-download-manager.js?v=53"></script>
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
+  <script charset="UTF-8" src="js/tajweed-engine.js?v=58"></script>
+  <script charset="UTF-8" src="js/ayah-share-card.js?v=58"></script>
+  <script charset="UTF-8" src="js/topics-view.js?v=58"></script>
+  <script charset="UTF-8" src="js/bookmark-folders.js?v=58"></script>
   <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
-  <script charset="UTF-8" src="js/app.js?v=56"></script>
+  <script charset="UTF-8" src="js/app.js?v=58"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)
@@ -561,6 +588,7 @@
     setIcon('sidebar-close-icon', Icons.close);
     setIcon('sidebar-user-icon', Icons.user);
     setIcon('sidebar-icon-surahs', Icons.book);
+    setIcon('sidebar-icon-topics', Icons.layers);
     setIcon('sidebar-icon-search', Icons.search);
     setIcon('sidebar-icon-roots', Icons.roots || Icons.layers);
     setIcon('sidebar-icon-practice', Icons.target);
@@ -584,6 +612,7 @@
 
     // Search & Filter Icons
     setIcon('search-icon-slot', Icons.search);
+    setIcon('icon-dir-topics', Icons.layers);
     setIcon('icon-dir-word-search', Icons.search);
     setIcon('empty-search-icon', Icons.search);
     setIcon('icon-filter-makki', Icons.kaaba);
@@ -636,7 +665,7 @@
     if (sidebarBackdrop) sidebarBackdrop.onclick = closeSidebar;
 
     // Sidebar Navigation Items
-    ['surahs', 'search', 'roots', 'practice', 'learned', 'frequent', 'bookmarks', 'account'].forEach((navTarget) => {
+    ['surahs', 'topics', 'search', 'roots', 'practice', 'learned', 'frequent', 'bookmarks', 'account'].forEach((navTarget) => {
       const btn = document.getElementById(`sidebar-nav-${navTarget}`);
       if (btn) {
         btn.onclick = () => {

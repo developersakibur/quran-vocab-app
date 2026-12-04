@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = process.cwd();
+
+const TajweedEngine = require(path.join(ROOT, 'js/tajweed-engine.js'));
+const BookmarkFolders = require(path.join(ROOT, 'js/bookmark-folders.js'));
+
+function stripHtmlTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"');
+}
+
+test('TajweedEngine preserves 100% exact Uthmani characters across Surah Al-Fatiha & Al-Ikhlas', () => {
+  for (const surahNum of [1, 112]) {
+    const raw = fs.readFileSync(path.join(ROOT, `data/surah-content/${surahNum}.json`), 'utf8');
+    const surah = JSON.parse(raw);
+    for (const ayah of surah.ayahs) {
+      const fullHtml = TajweedEngine.highlightTajweedHtml(ayah.arabic);
+      assert.equal(
+        stripHtmlTags(fullHtml),
+        ayah.arabic,
+        `Full ayah ${ayah.verse_key} text mutated by Tajweed highlighter`
+      );
+
+      const words = ayah.words || [];
+      for (let i = 0; i < words.length; i++) {
+        const nextAr = words[i + 1] ? words[i + 1].arabic : '';
+        const wordHtml = TajweedEngine.highlightTajweedHtml(words[i].arabic, nextAr);
+        assert.equal(
+          stripHtmlTags(wordHtml),
+          words[i].arabic,
+          `Word ${words[i].key} text mutated by Tajweed highlighter`
+        );
+      }
+    }
+  }
+});
+
+test('TajweedEngine detects Ghunnah, Qalqalah, Madd, Silent Hamzat Wasl, Iqlab, Idgham & Ikhfa', () => {
+  // Ghunnah on Noon/Meem with Shaddah
+  assert.match(TajweedEngine.highlightTajweedHtml('إِنَّ'), /class="tj-ghunnah"/);
+  assert.match(TajweedEngine.highlightTajweedHtml('ثُمَّ'), /class="tj-ghunnah"/);
+
+  // Qalqalah on ق ط ب ج د with sukoon (both standard 0652 and Uthmani 06E1)
+  assert.match(TajweedEngine.highlightTajweedHtml('لَمۡ يَلِدۡ'), /class="tj-qalqalah"/);
+  assert.match(TajweedEngine.highlightTajweedHtml('خَلَقْ'), /class="tj-qalqalah"/);
+
+  // Maddah
+  assert.match(TajweedEngine.highlightTajweedHtml('ٱلضَّآلِّينَ'), /class="tj-madd"/);
+
+  // Silent Hamzat Wasl
+  assert.match(TajweedEngine.highlightTajweedHtml('ٱللَّهِ'), /class="tj-silent"/);
+
+  // Iqlab (Noon Sakinah before Ba)
+  assert.match(TajweedEngine.highlightTajweedHtml('مِن بَعۡدِ'), /class="tj-iqlab"/);
+
+  // Idgham (Noon Sakinah before ي/ر/م/ل/و/ن)
+  assert.match(TajweedEngine.highlightTajweedHtml('مِن رَّبِّهِمۡ'), /class="tj-idgham"/);
+
+  // Ikhfa (Noon Sakinah before ت/ك/ف etc.)
+  assert.match(TajweedEngine.highlightTajweedHtml('مِن تَحۡتِهَا'), /class="tj-ikhfa"/);
+});
+
+test('data/topics-index.json has 14 verified topics and every verse exists in surah-content', () => {
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/topics-index.json'), 'utf8'));
+  assert.ok(Array.isArray(doc.topics));
+  assert.equal(doc.topics.length, 14);
+
+  const surahCache = new Map<number, Set<number>>();
+  let totalVerses = 0;
+
+  for (const topic of doc.topics) {
+    assert.ok(topic.id && topic.title_bn);
+    assert.ok(Array.isArray(topic.verses) && topic.verses.length > 0);
+    const seen = new Set<string>();
+    for (const vk of topic.verses) {
+      assert.ok(!seen.has(vk), `Duplicate verse ${vk} in topic ${topic.id}`);
+      seen.add(vk);
+      const [sStr, aStr] = String(vk).split(':');
+      const sNum = Number(sStr);
+      const aNum = Number(aStr);
+      if (!surahCache.has(sNum)) {
+        const sData = JSON.parse(fs.readFileSync(path.join(ROOT, `data/surah-content/${sNum}.json`), 'utf8'));
+        surahCache.set(sNum, new Set(sData.ayahs.map((a: { ayah: number }) => Number(a.ayah))));
+      }
+      assert.ok(surahCache.get(sNum)!.has(aNum), `Verse ${vk} in topic ${topic.id} not found`);
+      totalVerses++;
+    }
+  }
+  assert.ok(totalVerses >= 150, `Expected >= 150 curated verses, got ${totalVerses}`);
+});
+
+test('BookmarkFolders supports folder CRUD, word assignments, filtering, and counts', () => {
+  // In-memory localStorage mock
+  const store = new Map<string, string>();
+  (globalThis as Record<string, unknown>).localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+  };
+
+  const initial = BookmarkFolders.getFolders();
+  assert.equal(initial.length, 3);
+
+  const created = BookmarkFolders.createFolder('রমযান');
+  assert.equal(created.ok, true);
+  assert.equal(created.folder.name, 'রমযান');
+
+  // Duplicate name rejected
+  const dup = BookmarkFolders.createFolder('রমযান');
+  assert.equal(dup.ok, false);
+
+  // Assign words
+  assert.equal(BookmarkFolders.toggleWordInFolder('1:1:1', created.folder.id), true);
+  assert.equal(BookmarkFolders.toggleWordInFolder('1:1:2', 'difficult'), true);
+
+  const sampleBookmarks = [
+    { word_id: '1:1:1', arabic: 'بِسۡمِ', meaning_bn: 'নামে' },
+    { word_id: '1:1:2', arabic: 'ٱللَّهِ', meaning_bn: 'আল্লাহর' },
+    { word_id: '1:1:3', arabic: 'ٱلرَّحۡمَـٰنِ', meaning_bn: 'পরম করুণাময়' },
+  ];
+
+  const counts = BookmarkFolders.countWordsPerFolder(sampleBookmarks);
+  assert.equal(counts.all, 3);
+  assert.equal(counts[created.folder.id], 1);
+  assert.equal(counts.difficult, 1);
+
+  const filtered = BookmarkFolders.filterBookmarksByFolder(sampleBookmarks, created.folder.id);
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].word_id, '1:1:1');
+
+  // Deleting system folder is rejected; deleting custom folder succeeds and cleans assignments
+  assert.equal(BookmarkFolders.deleteFolder('difficult'), false);
+  assert.equal(BookmarkFolders.deleteFolder(created.folder.id), true);
+  assert.deepEqual(BookmarkFolders.getWordFolderIds('1:1:1'), []);
+});

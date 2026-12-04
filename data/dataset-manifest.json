@@ -1,0 +1,28 @@
+{
+  "datasetVersion": "1.1.0",
+  "generatedAt": "2026-12-04T15:33:09.887Z",
+  "validationStatus": "passed_with_warnings",
+  "counts": {
+    "surahs": 114,
+    "ayahs": 6236,
+    "words": 77429,
+    "frequencyIndexUnique": 19123,
+    "exactWordKeys": 7033,
+    "sameRootKeys": 1651,
+    "verbFormsEntries": 41542,
+    "wordSummariesEntries": 77429,
+    "segmentFiles": 114
+  },
+  "files": {
+    "surahsMeta": "data/surahs-meta.json",
+    "surahContentDir": "data/surah-content/",
+    "lookupDir": "data/lookup/",
+    "segmentsDir": "data/segments/",
+    "wordSummariesDir": "data/word-summaries/"
+  },
+  "validationSummary": {
+    "errors": 0,
+    "warnings": 8,
+    "info": 1
+  }
+}

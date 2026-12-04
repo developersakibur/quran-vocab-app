@@ -8,7 +8,7 @@
    - Bypasses non-GET and cross-origin APIs (e.g., Supabase sync).
    ============================================================ */
 
-const APP_SHELL_CACHE = 'quran-app-shell-v57';
+const APP_SHELL_CACHE = 'quran-app-shell-v58';
 const AUDIO_CACHE = 'quran-audio-v1';
 const SOUND_CACHE = 'quran-sound-effects-v1';
 
@@ -44,8 +44,13 @@ const CORE_SHELL_FILES = [
   './js/ayah-quiz-roadmap.js',
   './js/audio-download-manager.js',
   './js/word-share-card.js',
+  './js/tajweed-engine.js',
+  './js/ayah-share-card.js',
+  './js/topics-view.js',
+  './js/bookmark-folders.js',
   './js/quran-study-features.js',
-  './js/app.js'
+  './js/app.js',
+  './data/topics-index.json'
 ];
 
 const OPTIONAL_SHELL_FILES = [
