@@ -13333,48 +13333,10 @@ body.recitation-player-open .ayah-side-scrubber {
 }
 
 /* ============================================================
-   NORMAL READING MODE (Plain Arabic Mushaf Flow + Word Tooltip)
+   NORMAL READING MODE (Outer Ayah Card + Plain Arabic + Plain Translation + Word Tooltip)
    ============================================================ */
-#view-ayahs.reading-layout-normal .ayahs-container {
-  padding: 6px 16px calc(var(--space-7) + 60px);
-  gap: 0;
-}
-
-#view-ayahs.reading-layout-normal .ayah-card {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--border-subtle);
-  border-radius: 0;
-  padding: 10px 0 12px;
-  margin: 0;
-  box-shadow: none;
-}
-
-#view-ayahs.reading-layout-normal .ayah-card:last-child {
-  border-bottom: none;
-}
-
-#view-ayahs.reading-layout-normal .ayah-card:hover {
-  border-color: transparent;
-  border-bottom-color: var(--border-subtle);
-}
-
-#view-ayahs.reading-layout-normal .ayah-meta-header {
-  margin-bottom: 4px;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-#view-ayahs.reading-layout-normal .ayah-badge {
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  color: var(--text-secondary);
-  font-size: 0.74rem;
-}
-
 #view-ayahs.reading-layout-normal .ayah-words-flow {
-  margin: 2px 0 0;
+  margin: 4px 0 8px;
   gap: 2px 4px;
   align-items: baseline;
 }
@@ -13408,19 +13370,58 @@ body.recitation-player-open .ayah-side-scrubber {
   box-shadow: none;
 }
 
+#view-ayahs.reading-layout-normal .word-token.active-karaoke-word {
+  background: var(--color-primary-soft) !important;
+  border: none !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token.active-karaoke-word {
+  background: hsl(var(--color-primary-h) 38% 22%) !important;
+  border: none !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
+#view-ayahs.reading-layout-normal .word-token.recited-karaoke-word {
+  background: transparent !important;
+  border: none !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token.recited-karaoke-word {
+  background: transparent !important;
+  border: none !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
 #view-ayahs.reading-layout-normal .word-token-ar {
   font-size: calc(1.85rem * var(--arabic-scale, 1));
   line-height: 1.8;
 }
 
-#view-ayahs.reading-layout-normal .word-token-bn,
-#view-ayahs.reading-layout-normal .ayah-translation-box,
-#view-ayahs.reading-layout-normal #cta-hide-meanings-surah {
+#view-ayahs.reading-layout-normal .word-token-bn {
   display: none !important;
 }
 
-#view-ayahs.reading-layout-normal .surah-hero-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+#view-ayahs.reading-layout-normal .ayah-translation-box {
+  background: transparent;
+  border: none;
+  border-left: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  padding: 8px 0 0;
+  margin: 4px 0 0;
+}
+
+#view-ayahs.reading-layout-normal.hide-meanings-mode .ayah-translation-box:not(.translation-revealed) {
+  background: var(--bg-muted);
+  border-radius: var(--radius-sm);
+  border-top: none;
+  padding: var(--space-3) var(--space-4);
 }
 
 /* Floating Word Meaning Tooltip (Normal Mode) */

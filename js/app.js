@@ -432,10 +432,14 @@
 
   let wordTooltipTimer = null;
   let wordTooltipGlobalBound = false;
+  let wordTooltipTargetEl = null;
+  let wordTooltipSource = 'tap';
+  let lastProgrammaticScrollAt = 0;
 
   function hideWordMeaningTooltip() {
     clearTimeout(wordTooltipTimer);
     wordTooltipTimer = null;
+    wordTooltipTargetEl = null;
     const tip = document.getElementById('word-meaning-tooltip');
     if (tip) {
       tip.classList.remove('visible');
@@ -443,43 +447,12 @@
     }
   }
 
-  function showWordMeaningTooltip(targetEl, meaningBn) {
-    if (!targetEl) return;
-    let tip = document.getElementById('word-meaning-tooltip');
-    if (!tip) {
-      tip = document.createElement('div');
-      tip.id = 'word-meaning-tooltip';
-      tip.className = 'word-meaning-tooltip';
-      tip.setAttribute('role', 'tooltip');
-      tip.setAttribute('aria-hidden', 'true');
-      tip.innerHTML = '<span class="word-meaning-tooltip-text"></span><span class="word-meaning-tooltip-arrow" aria-hidden="true"></span>';
-      document.body.appendChild(tip);
-    }
-
-    if (!wordTooltipGlobalBound) {
-      wordTooltipGlobalBound = true;
-      document.addEventListener('pointerdown', (ev) => {
-        if (!ev.target || (!ev.target.closest('.word-token') && !ev.target.closest('#word-meaning-tooltip'))) {
-          hideWordMeaningTooltip();
-        }
-      }, { passive: true });
-      window.addEventListener('scroll', hideWordMeaningTooltip, { passive: true });
-      window.addEventListener('resize', hideWordMeaningTooltip, { passive: true });
-    }
-
-    const textEl = tip.querySelector('.word-meaning-tooltip-text');
-    if (textEl) {
-      textEl.textContent = (meaningBn && String(meaningBn).trim()) ? String(meaningBn).trim() : 'অর্থ পাওয়া যায়নি';
-    }
-
-    // Measure off-screen briefly before placing
-    tip.classList.remove('visible');
-    tip.style.left = '0px';
-    tip.style.top = '0px';
-    tip.setAttribute('aria-hidden', 'false');
+  function repositionWordMeaningTooltip() {
+    const tip = document.getElementById('word-meaning-tooltip');
+    if (!tip || !tip.classList.contains('visible') || !wordTooltipTargetEl || !wordTooltipTargetEl.isConnected) return;
 
     const tipRect = tip.getBoundingClientRect();
-    const wordRect = targetEl.getBoundingClientRect();
+    const wordRect = wordTooltipTargetEl.getBoundingClientRect();
     const topbarEl = document.querySelector('.topbar');
     const topbarBottom = topbarEl ? topbarEl.getBoundingClientRect().bottom : 64;
 
@@ -503,10 +476,64 @@
     tip.style.top = `${pos.top}px`;
     tip.dataset.placement = pos.placement;
     tip.style.setProperty('--tooltip-arrow-left', `${pos.arrowLeft}px`);
+  }
+
+  function showWordMeaningTooltip(targetEl, meaningBn, options = {}) {
+    if (!targetEl) return;
+    let tip = document.getElementById('word-meaning-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'word-meaning-tooltip';
+      tip.className = 'word-meaning-tooltip';
+      tip.setAttribute('role', 'tooltip');
+      tip.setAttribute('aria-hidden', 'true');
+      tip.innerHTML = '<span class="word-meaning-tooltip-text"></span><span class="word-meaning-tooltip-arrow" aria-hidden="true"></span>';
+      document.body.appendChild(tip);
+    }
+
+    if (!wordTooltipGlobalBound) {
+      wordTooltipGlobalBound = true;
+      document.addEventListener('pointerdown', (ev) => {
+        if (!ev.target || (!ev.target.closest('.word-token') && !ev.target.closest('#word-meaning-tooltip'))) {
+          hideWordMeaningTooltip();
+        }
+      }, { passive: true });
+      window.addEventListener('scroll', () => {
+        if (
+          wordTooltipSource === 'recitation' &&
+          ((typeof recitation !== 'undefined' && recitation.isPlaying) || (Date.now() - lastProgrammaticScrollAt < 900))
+        ) {
+          repositionWordMeaningTooltip();
+        } else {
+          hideWordMeaningTooltip();
+        }
+      }, { passive: true });
+      window.addEventListener('resize', hideWordMeaningTooltip, { passive: true });
+    }
+
+    wordTooltipTargetEl = targetEl;
+    wordTooltipSource = options.source === 'recitation' ? 'recitation' : 'tap';
+    const autoHideMs = typeof options.autoHideMs === 'number' ? options.autoHideMs : 3800;
+
+    const textEl = tip.querySelector('.word-meaning-tooltip-text');
+    if (textEl) {
+      textEl.textContent = (meaningBn && String(meaningBn).trim()) ? String(meaningBn).trim() : 'অর্থ পাওয়া যায়নি';
+    }
+
+    // Measure off-screen briefly before placing
+    tip.classList.remove('visible');
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.setAttribute('aria-hidden', 'false');
     tip.classList.add('visible');
+    repositionWordMeaningTooltip();
 
     clearTimeout(wordTooltipTimer);
-    wordTooltipTimer = setTimeout(hideWordMeaningTooltip, 3800);
+    if (autoHideMs > 0) {
+      wordTooltipTimer = setTimeout(hideWordMeaningTooltip, autoHideMs);
+    } else {
+      wordTooltipTimer = null;
+    }
   }
 
   // Single-Tap Word Audio & Double-Tap Detail Gesture Handler (with optional Long-Press audio fallback)
@@ -811,6 +838,7 @@
     if (targetScrollY === null) return false;
 
     recitation.lastAutoScrollAt = now;
+    lastProgrammaticScrollAt = now;
     window.scrollTo({ top: targetScrollY, behavior: 'smooth' });
     return true;
   }
@@ -1190,6 +1218,9 @@
 
   function clearKaraokeHighlights() {
     stopRecitationSyncLoop();
+    if (wordTooltipSource === 'recitation') {
+      hideWordMeaningTooltip();
+    }
     if (recitation.activeWordKey) {
       const prevWord = document.getElementById(`word-token-${recitation.activeWordKey.replace(/:/g, '-')}`);
       if (prevWord) prevWord.classList.remove('active-karaoke-word');
@@ -1418,6 +1449,32 @@
         scrollToActiveRecitationTarget(false);
       }
     }
+
+    // 4. In Normal Mode, show floating word meaning tooltip synced with active karaoke word highlight
+    if (wordChanged) {
+      if (
+        curWordKey &&
+        state.currentView === 'ayahs' &&
+        window.ReadingLayout &&
+        typeof window.ReadingLayout.isNormalMode === 'function' &&
+        window.ReadingLayout.isNormalMode()
+      ) {
+        const activeTokenEl = document.getElementById(`word-token-${curWordKey.replace(/:/g, '-')}`);
+        if (activeTokenEl) {
+          showWordMeaningTooltip(activeTokenEl, activeTokenEl.dataset.meaningBn || '', {
+            source: 'recitation',
+            autoHideMs: 0
+          });
+          if (recitation.autoScroll) {
+            requestAnimationFrame(repositionWordMeaningTooltip);
+          }
+        } else if (wordTooltipSource === 'recitation') {
+          hideWordMeaningTooltip();
+        }
+      } else if (!curWordKey && wordTooltipSource === 'recitation') {
+        hideWordMeaningTooltip();
+      }
+    }
   }
 
   async function startSurahRecitation(surahNumber, startAyahNumber = 1) {
@@ -1516,6 +1573,9 @@
       }
       stopRecitationSyncLoop();
       updatePlayBtnState();
+      if (wordTooltipSource === 'recitation') {
+        hideWordMeaningTooltip();
+      }
     } else {
       recitation.audio.play().then(() => {
         recitation.isPlaying = true;
@@ -2598,6 +2658,7 @@
           token.dataset.key = w.key;
           token.dataset.rawArabic = w.arabic;
           token.dataset.nextArabic = nextAr;
+          token.dataset.meaningBn = w.meaning_bn || '';
           token.title = 'ট্যাপে অডিও · ডাবল ট্যাপে বিস্তারিত';
 
           const renderedArabic = tjActive ? Tajweed.highlightTajweedHtml(w.arabic, nextAr) : w.arabic;
