@@ -247,9 +247,6 @@
               <span>${ayah.surahNameBn} · ${toBn(ayah.surah)}:${toBn(ayah.ayah)}</span>
             </div>
             <div class="ayah-actions">
-              <button type="button" class="ayah-icon-btn btn-topic-copy" aria-label="আয়াত কপি করুন" title="আয়াত কপি করুন">
-                <span class="icon">${Icons.copy || ''}</span>
-              </button>
               <button type="button" class="ayah-icon-btn btn-topic-share" aria-label="আয়াত শেয়ার কার্ড" title="শেয়ার কার্ড তৈরি করুন">
                 <span class="icon">${Icons.share || ''}</span>
               </button>
@@ -277,21 +274,6 @@
           arabic: ayah.arabic,
           translationBn: ayah.translation_bn,
         };
-
-        const copyBtn = card.querySelector('.btn-topic-copy');
-        if (copyBtn && global.AyahShareCard) {
-          copyBtn.onclick = async () => {
-            const ok = await global.AyahShareCard.copyAyahText(payload);
-            if (ok) {
-              copyBtn.classList.add('is-copied');
-              copyBtn.innerHTML = `<span class="icon">${Icons.check || '✓'}</span>`;
-              setTimeout(() => {
-                copyBtn.classList.remove('is-copied');
-                copyBtn.innerHTML = `<span class="icon">${Icons.copy || ''}</span>`;
-              }, 1500);
-            }
-          };
-        }
 
         const shareBtn = card.querySelector('.btn-topic-share');
         if (shareBtn && global.AyahShareCard) {
@@ -324,6 +306,7 @@
               else if (w.word_type === 'ADJECTIVE') typeClass = 'type-adjective';
               else if (w.word_type === 'PARTICLE') typeClass = 'type-particle';
               token.className = `word-token ${typeClass}`;
+              token.title = 'ট্যাপে অডিও · ডাবল ট্যাপে বিস্তারিত';
               const nextAr = words[idx + 1] ? words[idx + 1].arabic : '';
               const wordArHtml = tajweedOn && Tajweed
                 ? Tajweed.highlightTajweedHtml(w.arabic, nextAr)
@@ -332,10 +315,26 @@
                 <span class="word-token-ar">${wordArHtml}</span>
                 <span class="word-token-bn">${w.meaning_bn || ''}</span>
               `;
-              token.onclick = () => onOpenWord(w.key);
-              token.oncontextmenu = (e) => {
+              let lastTapTs = 0;
+              let lastDoubleTs = 0;
+              token.onclick = (e) => {
+                const now = Date.now();
+                const tapKind = global.ReadingLayout && typeof global.ReadingLayout.classifyWordTap === 'function'
+                  ? global.ReadingLayout.classifyWordTap(lastTapTs, now, e.detail, 340)
+                  : ((e.detail >= 2 || (lastTapTs > 0 && now - lastTapTs <= 340)) ? 'double' : 'single');
+                if (tapKind === 'double') {
+                  lastTapTs = 0;
+                  lastDoubleTs = now;
+                  onOpenWord(w.key);
+                } else {
+                  lastTapTs = now;
+                  onPlayWordAudio(w.key, token);
+                }
+              };
+              token.ondblclick = (e) => {
+                if (Date.now() - lastDoubleTs < 180) return;
                 e.preventDefault();
-                onPlayWordAudio(w.key, token);
+                onOpenWord(w.key);
               };
               wbwFlow.appendChild(token);
             });

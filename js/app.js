@@ -421,17 +421,122 @@
     }
   }
 
-  // Long-Press Word Audio & Click Gesture Handler
-  function attachWordTokenHoldAndClick(element, wordKey, onClickNavigate) {
+  function stopActiveAudioPreview() {
+    clearAyahClipWatcher();
+    try { audioPlayer.pause(); } catch (_err) {}
+    if (currentPlayingBtn) {
+      currentPlayingBtn.classList.remove('playing');
+      currentPlayingBtn = null;
+    }
+  }
+
+  let wordTooltipTimer = null;
+  let wordTooltipGlobalBound = false;
+
+  function hideWordMeaningTooltip() {
+    clearTimeout(wordTooltipTimer);
+    wordTooltipTimer = null;
+    const tip = document.getElementById('word-meaning-tooltip');
+    if (tip) {
+      tip.classList.remove('visible');
+      tip.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function showWordMeaningTooltip(targetEl, meaningBn) {
+    if (!targetEl) return;
+    let tip = document.getElementById('word-meaning-tooltip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.id = 'word-meaning-tooltip';
+      tip.className = 'word-meaning-tooltip';
+      tip.setAttribute('role', 'tooltip');
+      tip.setAttribute('aria-hidden', 'true');
+      tip.innerHTML = '<span class="word-meaning-tooltip-text"></span><span class="word-meaning-tooltip-arrow" aria-hidden="true"></span>';
+      document.body.appendChild(tip);
+    }
+
+    if (!wordTooltipGlobalBound) {
+      wordTooltipGlobalBound = true;
+      document.addEventListener('pointerdown', (ev) => {
+        if (!ev.target || (!ev.target.closest('.word-token') && !ev.target.closest('#word-meaning-tooltip'))) {
+          hideWordMeaningTooltip();
+        }
+      }, { passive: true });
+      window.addEventListener('scroll', hideWordMeaningTooltip, { passive: true });
+      window.addEventListener('resize', hideWordMeaningTooltip, { passive: true });
+    }
+
+    const textEl = tip.querySelector('.word-meaning-tooltip-text');
+    if (textEl) {
+      textEl.textContent = (meaningBn && String(meaningBn).trim()) ? String(meaningBn).trim() : 'অর্থ পাওয়া যায়নি';
+    }
+
+    // Measure off-screen briefly before placing
+    tip.classList.remove('visible');
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.setAttribute('aria-hidden', 'false');
+
+    const tipRect = tip.getBoundingClientRect();
+    const wordRect = targetEl.getBoundingClientRect();
+    const topbarEl = document.querySelector('.topbar');
+    const topbarBottom = topbarEl ? topbarEl.getBoundingClientRect().bottom : 64;
+
+    const pos = window.ReadingLayout && typeof window.ReadingLayout.computeTooltipPosition === 'function'
+      ? window.ReadingLayout.computeTooltipPosition({
+          wordRect,
+          tooltipWidth: tipRect.width || 150,
+          tooltipHeight: tipRect.height || 42,
+          viewportWidth: window.innerWidth || 390,
+          viewportHeight: window.innerHeight || 844,
+          topbarBottom,
+        })
+      : {
+          left: Math.max(12, Math.min((window.innerWidth || 390) - (tipRect.width || 150) - 12, wordRect.left + wordRect.width / 2 - (tipRect.width || 150) / 2)),
+          top: Math.max(topbarBottom + 6, wordRect.top - (tipRect.height || 42) - 10),
+          placement: 'top',
+          arrowLeft: 24,
+        };
+
+    tip.style.left = `${pos.left}px`;
+    tip.style.top = `${pos.top}px`;
+    tip.dataset.placement = pos.placement;
+    tip.style.setProperty('--tooltip-arrow-left', `${pos.arrowLeft}px`);
+    tip.classList.add('visible');
+
+    clearTimeout(wordTooltipTimer);
+    wordTooltipTimer = setTimeout(hideWordMeaningTooltip, 3800);
+  }
+
+  // Single-Tap Word Audio & Double-Tap Detail Gesture Handler (with optional Long-Press audio fallback)
+  function attachWordTokenHoldAndClick(element, wordKey, secondArg, thirdArg) {
     if (!element || !wordKey) return;
+
+    const opts = (secondArg && typeof secondArg === 'object')
+      ? secondArg
+      : (thirdArg && typeof thirdArg === 'object' ? thirdArg : {});
+    const onDoubleTap = typeof secondArg === 'function' ? secondArg : opts.onDoubleTap;
+    const onSingleTap = typeof opts.onSingleTap === 'function' ? opts.onSingleTap : null;
+    const singleTapOnly = Boolean(opts.singleTapOnly);
 
     let holdTimer = null;
     let isHolding = false;
     let didLongPress = false;
     let startX = 0;
     let startY = 0;
-    const HOLD_THRESHOLD_MS = 360;
+    let lastTapTs = 0;
+    let lastDoubleHandledTs = 0;
+    const HOLD_THRESHOLD_MS = 380;
     const MOVE_THRESHOLD_PX = 10;
+
+    function pauseFullRecitationIfPlaying() {
+      if (typeof recitation !== 'undefined' && recitation.isPlaying) {
+        recitation.audio.pause();
+        recitation.isPlaying = false;
+        updatePlayBtnState();
+      }
+    }
 
     function startHold(e) {
       if (e.button && e.button !== 0) return;
@@ -449,19 +554,12 @@
         didLongPress = true;
         element.classList.remove('holding');
 
-        // Pause background full recitation if currently playing so word audio is isolated
-        if (typeof recitation !== 'undefined' && recitation.isPlaying) {
-          recitation.audio.pause();
-          recitation.isPlaying = false;
-          updatePlayBtnState();
-        }
+        pauseFullRecitationIfPlaying();
+        playWordAudio(wordKey, element, { forceRestart: true });
+        if (onSingleTap) onSingleTap(e);
 
-        // Play word audio
-        playWordAudio(wordKey, element);
-
-        // Haptic feedback for tactile feel
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-          try { navigator.vibrate(35); } catch (err) {}
+          try { navigator.vibrate(25); } catch (_err) {}
         }
 
         setTimeout(() => {
@@ -485,6 +583,17 @@
       const dy = Math.abs(point.clientY - startY);
       if (dx > MOVE_THRESHOLD_PX || dy > MOVE_THRESHOLD_PX) {
         cancelHold();
+      }
+    }
+
+    function triggerDoubleTap(e) {
+      lastTapTs = 0;
+      lastDoubleHandledTs = Date.now();
+      stopActiveAudioPreview();
+      element.classList.remove('playing');
+      hideWordMeaningTooltip();
+      if (onDoubleTap) {
+        onDoubleTap(e);
       }
     }
 
@@ -514,7 +623,7 @@
       }
     });
 
-    // Click handler: fires only on short tap
+    // Single tap -> play audio (+ optional tooltip/reveal); Double tap -> open word detail
     element.addEventListener('click', (e) => {
       if (didLongPress) {
         e.preventDefault();
@@ -522,10 +631,40 @@
         didLongPress = false;
         return;
       }
-      if (onClickNavigate) {
-        onClickNavigate(e);
+
+      if (singleTapOnly) {
+        pauseFullRecitationIfPlaying();
+        playWordAudio(wordKey, element);
+        if (onSingleTap) onSingleTap(e);
+        return;
       }
+
+      const now = Date.now();
+      const tapKind = window.ReadingLayout && typeof window.ReadingLayout.classifyWordTap === 'function'
+        ? window.ReadingLayout.classifyWordTap(lastTapTs, now, e.detail, 340)
+        : ((e.detail >= 2 || (lastTapTs > 0 && now - lastTapTs <= 340)) ? 'double' : 'single');
+
+      if (tapKind === 'double') {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerDoubleTap(e);
+        return;
+      }
+
+      lastTapTs = now;
+      pauseFullRecitationIfPlaying();
+      playWordAudio(wordKey, element, { forceRestart: true });
+      if (onSingleTap) onSingleTap(e);
     });
+
+    if (!singleTapOnly) {
+      element.addEventListener('dblclick', (e) => {
+        if (Date.now() - lastDoubleHandledTs < 180) return;
+        e.preventDefault();
+        e.stopPropagation();
+        triggerDoubleTap(e);
+      });
+    }
   }
 
   // ============================================================
@@ -1717,7 +1856,8 @@
       }
     });
 
-    // Hide custom side ayah scrollbar whenever leaving ayahs view
+    // Hide custom side ayah scrollbar & any floating word tooltip whenever leaving ayahs view
+    hideWordMeaningTooltip();
     if (state.currentView !== 'ayahs' && window.QuranStudyFeatures && window.QuranStudyFeatures.sideScrubber) {
       window.QuranStudyFeatures.sideScrubber.hide();
     }
@@ -2227,6 +2367,9 @@
     }
 
     // 1. Instant Cache: If already rendered for this surah, do not wipe out or reload
+    if (window.ReadingLayout) {
+      window.ReadingLayout.syncUI(viewEl);
+    }
     if (state.currentlyRenderedSurahId === surahNumber && container.children.length > 0) {
       syncHideMeaningsBtnUI();
       syncTajweedUI();
@@ -2319,7 +2462,7 @@
         <div class="surah-hold-tip surah-hold-tip-split">
           <div class="surah-hold-tip-left">
             <span class="icon">${Icons.speaker}</span>
-            <span>চেপে ধরলে অডিও · ট্যাপে বিস্তারিত</span>
+            <span>ট্যাপে অডিও · ডাবল ট্যাপে বিস্তারিত</span>
           </div>
           <button
             type="button"
@@ -2384,7 +2527,7 @@
         card.className = 'ayah-card';
         card.id = `ayah-card-${ayah.surah}-${ayah.ayah}`;
 
-        // Header: Ayah badge, Copy, Share Card, Quiz, and Audio Play
+        // Header: Ayah badge, Share Card, Quiz, and Audio Play
         const header = document.createElement('div');
         header.className = 'ayah-meta-header';
         header.innerHTML = `
@@ -2392,9 +2535,6 @@
             <span class="icon">${Icons.book}</span> আয়াত ${toBnNumber(ayah.surah)}:${toBnNumber(ayah.ayah)}
           </div>
           <div class="ayah-actions">
-            <button type="button" class="ayah-icon-btn ayah-copy-btn" aria-label="আয়াত কপি করুন" title="আয়াত ও বাংলা অনুবাদ কপি করুন">
-              <span class="icon">${Icons.copy || ''}</span>
-            </button>
             <button type="button" class="ayah-icon-btn ayah-share-btn" aria-label="আয়াত শেয়ার কার্ড" title="আয়াত শেয়ার কার্ড তৈরি করুন">
               <span class="icon">${Icons.share || ''}</span>
             </button>
@@ -2414,24 +2554,6 @@
           arabic: ayah.arabic,
           translationBn: ayah.translation_bn
         };
-
-        const copyBtn = header.querySelector('.ayah-copy-btn');
-        if (copyBtn && window.AyahShareCard) {
-          copyBtn.onclick = async (e) => {
-            e.stopPropagation();
-            const ok = await window.AyahShareCard.copyAyahText(ayahSharePayload);
-            if (ok) {
-              copyBtn.classList.add('is-copied');
-              copyBtn.innerHTML = `<span class="icon">${Icons.check || '✓'}</span>`;
-              setTimeout(() => {
-                if (copyBtn.isConnected) {
-                  copyBtn.classList.remove('is-copied');
-                  copyBtn.innerHTML = `<span class="icon">${Icons.copy || ''}</span>`;
-                }
-              }, 1500);
-            }
-          };
-        }
 
         const shareBtn = header.querySelector('.ayah-share-btn');
         if (shareBtn && window.AyahShareCard) {
@@ -2476,7 +2598,7 @@
           token.dataset.key = w.key;
           token.dataset.rawArabic = w.arabic;
           token.dataset.nextArabic = nextAr;
-          token.title = 'চেপে ধরে রাখুন অডিও শুনতে';
+          token.title = 'ট্যাপে অডিও · ডাবল ট্যাপে বিস্তারিত';
 
           const renderedArabic = tjActive ? Tajweed.highlightTajweedHtml(w.arabic, nextAr) : w.arabic;
           token.innerHTML = `
@@ -2484,14 +2606,19 @@
             <span class="word-token-bn">${w.meaning_bn || ''}</span>
           `;
 
-          // Long press to hear audio; quick tap reveals meaning in self-test mode or opens word detail
-          attachWordTokenHoldAndClick(token, w.key, () => {
-            if (state.hideMeaningsMode && !token.classList.contains('meaning-revealed')) {
-              token.classList.add('meaning-revealed');
-              return;
+          // Single tap plays audio (+ floating tooltip in Normal Mode, or reveals meaning in Hide Meanings mode); Double tap opens word detail
+          attachWordTokenHoldAndClick(token, w.key, {
+            onSingleTap: () => {
+              if (window.ReadingLayout && window.ReadingLayout.isNormalMode()) {
+                showWordMeaningTooltip(token, w.meaning_bn || '');
+              } else if (state.hideMeaningsMode && !token.classList.contains('meaning-revealed')) {
+                token.classList.add('meaning-revealed');
+              }
+            },
+            onDoubleTap: () => {
+              state.highlightWordKey = w.key;
+              navigateTo('word', { wordId: w.key });
             }
-            state.highlightWordKey = w.key;
-            navigateTo('word', { wordId: w.key });
           });
 
           wordsFlow.appendChild(token);
@@ -3000,11 +3127,9 @@
 
     const heroAr = heroCard.querySelector('.word-hero-ar');
     if (heroAr) {
-      heroAr.title = 'চেপে ধরে রাখুন উচ্চারণ শুনতে';
+      heroAr.title = 'ট্যাপ করুন উচ্চারণ শুনতে';
       heroAr.style.cursor = 'pointer';
-      attachWordTokenHoldAndClick(heroAr, wordKey, () => {
-        playWordAudio(wordKey, heroAr);
-      });
+      attachWordTokenHoldAndClick(heroAr, wordKey, { singleTapOnly: true });
     }
 
     const heroExactBtn = heroCard.querySelector('#hero-exact-count-btn');
@@ -3043,7 +3168,7 @@
     if (highlightedArabic && word.arabic) {
       highlightedArabic = highlightedArabic.replace(
         word.arabic,
-        `<span class="active-word-pill" title="চেপে ধরে রাখুন অডিও শুনতে">${word.arabic}</span>`
+        `<span class="active-word-pill" title="ট্যাপ করুন অডিও শুনতে">${word.arabic}</span>`
       );
     }
 
@@ -3067,9 +3192,7 @@
     const activePill = ayahCard.querySelector('.active-word-pill');
     if (activePill) {
       activePill.style.cursor = 'pointer';
-      attachWordTokenHoldAndClick(activePill, wordKey, () => {
-        playWordAudio(wordKey, activePill);
-      });
+      attachWordTokenHoldAndClick(activePill, wordKey, { singleTapOnly: true });
     }
 
     ayahCard.querySelector('#btn-play-ayah-context').onclick = () => {
@@ -8690,6 +8813,12 @@
     navigateTo,
     refreshAccountDashboard: renderAccountDashboardView,
     refreshCoverageWidgets,
+    onReadingLayoutChanged: () => {
+      hideWordMeaningTooltip();
+      if (window.ReadingLayout) {
+        window.ReadingLayout.syncUI(document.getElementById('view-ayahs'));
+      }
+    },
     startSurahRecitation,
     stopRecitation,
     playWordAudio,

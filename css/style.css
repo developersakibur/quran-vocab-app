@@ -1979,36 +1979,29 @@ button { font-family: inherit; }
 @media (hover: hover) {
   .word-token:hover {
     background: var(--color-primary-soft);
-    border-color: hsl(var(--color-primary-h) 40% 72%);
   }
 }
 .word-token:active {
   background: var(--color-primary-soft);
 }
 .word-token.holding {
-  transform: scale(0.95);
   background: var(--color-primary-soft);
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px hsl(var(--color-primary-h) 60% 50% / 0.4);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  border-color: var(--border-subtle);
 }
 
 .word-token.playing {
-  background: var(--color-primary-soft) !important;
-  border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px var(--color-primary), 0 4px 14px hsl(var(--color-primary-h) 60% 40% / 0.35) !important;
-  animation: wordAudioPulse 1.2s ease-in-out infinite;
+  background: var(--color-primary-soft);
+  border-color: var(--border-subtle);
+}
+
+[data-theme='dark'] .word-token.holding {
+  background: hsl(var(--color-primary-h) 38% 22%);
+  border-color: var(--border-subtle);
 }
 
 [data-theme='dark'] .word-token.playing {
-  background: hsl(var(--color-primary-h) 40% 22%) !important;
-  box-shadow: 0 0 0 2px var(--color-primary), 0 4px 14px hsl(var(--color-primary-h) 70% 50% / 0.45) !important;
-}
-
-@keyframes wordAudioPulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
+  background: hsl(var(--color-primary-h) 38% 22%);
+  border-color: var(--border-subtle);
 }
 
 .word-token-audio-badge {
@@ -13338,5 +13331,155 @@ body.recitation-player-open .ayah-side-scrubber {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
+
+/* ============================================================
+   NORMAL READING MODE (Plain Arabic Mushaf Flow + Word Tooltip)
+   ============================================================ */
+#view-ayahs.reading-layout-normal .ayahs-container {
+  padding: 6px 16px calc(var(--space-7) + 60px);
+  gap: 0;
+}
+
+#view-ayahs.reading-layout-normal .ayah-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  padding: 10px 0 12px;
+  margin: 0;
+  box-shadow: none;
+}
+
+#view-ayahs.reading-layout-normal .ayah-card:last-child {
+  border-bottom: none;
+}
+
+#view-ayahs.reading-layout-normal .ayah-card:hover {
+  border-color: transparent;
+  border-bottom-color: var(--border-subtle);
+}
+
+#view-ayahs.reading-layout-normal .ayah-meta-header {
+  margin-bottom: 4px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+#view-ayahs.reading-layout-normal .ayah-badge {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+#view-ayahs.reading-layout-normal .ayah-words-flow {
+  margin: 2px 0 0;
+  gap: 2px 4px;
+  align-items: baseline;
+}
+
+#view-ayahs.reading-layout-normal .word-token {
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 2px 4px;
+  margin: 0;
+  min-width: 0;
+  max-width: none;
+  box-shadow: none;
+}
+
+#view-ayahs.reading-layout-normal .word-token:hover,
+#view-ayahs.reading-layout-normal .word-token:active,
+#view-ayahs.reading-layout-normal .word-token.holding,
+#view-ayahs.reading-layout-normal .word-token.playing {
+  background: var(--color-primary-soft);
+  border: none;
+  box-shadow: none;
+}
+
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token:hover,
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token:active,
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token.holding,
+[data-theme='dark'] #view-ayahs.reading-layout-normal .word-token.playing {
+  background: hsl(var(--color-primary-h) 38% 22%);
+  border: none;
+  box-shadow: none;
+}
+
+#view-ayahs.reading-layout-normal .word-token-ar {
+  font-size: calc(1.85rem * var(--arabic-scale, 1));
+  line-height: 1.8;
+}
+
+#view-ayahs.reading-layout-normal .word-token-bn,
+#view-ayahs.reading-layout-normal .ayah-translation-box,
+#view-ayahs.reading-layout-normal #cta-hide-meanings-surah {
+  display: none !important;
+}
+
+#view-ayahs.reading-layout-normal .surah-hero-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Floating Word Meaning Tooltip (Normal Mode) */
+.word-meaning-tooltip {
+  position: fixed;
+  z-index: 1250;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 8px 13px;
+  border-radius: 10px;
+  background: #0f2419;
+  color: #ffffff;
+  border: 1px solid rgba(110, 231, 183, 0.25);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  font-family: var(--font-bangla);
+  font-size: calc(0.86rem * var(--bangla-scale, 1));
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.word-meaning-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+[data-theme='dark'] .word-meaning-tooltip {
+  background: #143324;
+  color: #ecfdf5;
+  border-color: rgba(110, 231, 183, 0.38);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.word-meaning-tooltip-arrow {
+  position: absolute;
+  left: var(--tooltip-arrow-left, 50%);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.word-meaning-tooltip[data-placement='top'] .word-meaning-tooltip-arrow {
+  bottom: -5px;
+  border-right: 1px solid rgba(110, 231, 183, 0.25);
+  border-bottom: 1px solid rgba(110, 231, 183, 0.25);
+}
+
+.word-meaning-tooltip[data-placement='bottom'] .word-meaning-tooltip-arrow {
+  top: -5px;
+  border-left: 1px solid rgba(110, 231, 183, 0.25);
+  border-top: 1px solid rgba(110, 231, 183, 0.25);
+}
+
 
 

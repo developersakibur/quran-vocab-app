@@ -147,3 +147,61 @@ test('BookmarkFolders supports folder CRUD, word assignments, filtering, and cou
   assert.equal(BookmarkFolders.deleteFolder(created.folder.id), true);
   assert.deepEqual(BookmarkFolders.getWordFolderIds('1:1:1'), []);
 });
+
+test('ReadingLayout persists Card/Normal mode, classifies taps, and clamps tooltips inside viewport', () => {
+  const store = new Map<string, string>();
+  (globalThis as Record<string, unknown>).localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+  };
+
+  const ReadingLayout = require(path.join(ROOT, 'js/reading-layout.js'));
+
+  assert.equal(ReadingLayout.getLayout(), 'card');
+  assert.equal(ReadingLayout.isNormalMode(), false);
+
+  ReadingLayout.setLayout('normal');
+  assert.equal(ReadingLayout.getLayout(), 'normal');
+  assert.equal(ReadingLayout.isNormalMode(), true);
+
+  // Unknown values fall back safely to 'card'
+  ReadingLayout.setLayout('invalid-mode');
+  assert.equal(ReadingLayout.getLayout(), 'card');
+
+  // Tap classification: single vs fast double tap vs click detail >= 2
+  assert.equal(ReadingLayout.classifyWordTap(0, 1000, 1), 'single');
+  assert.equal(ReadingLayout.classifyWordTap(1000, 1220, 1), 'double');
+  assert.equal(ReadingLayout.classifyWordTap(1000, 1500, 1), 'single');
+  assert.equal(ReadingLayout.classifyWordTap(1000, 1500, 2), 'double');
+
+  // Tooltip clamping near right edge and near topbar
+  const nearTopRight = ReadingLayout.computeTooltipPosition({
+    wordRect: { left: 340, right: 382, top: 70, bottom: 108, width: 42, height: 38 },
+    tooltipWidth: 180,
+    tooltipHeight: 48,
+    viewportWidth: 390,
+    viewportHeight: 844,
+    topbarBottom: 64,
+  });
+  assert.equal(nearTopRight.placement, 'bottom');
+  assert.ok(nearTopRight.left + 180 <= 390 - 12);
+  assert.ok(nearTopRight.left >= 12);
+
+  // Tooltip placed above when sufficient room exists
+  const middleWord = ReadingLayout.computeTooltipPosition({
+    wordRect: { left: 160, right: 220, top: 260, bottom: 300, width: 60, height: 40 },
+    tooltipWidth: 140,
+    tooltipHeight: 46,
+    viewportWidth: 390,
+    viewportHeight: 844,
+    topbarBottom: 64,
+  });
+  assert.equal(middleWord.placement, 'top');
+  assert.ok(middleWord.top < 260);
+});
+

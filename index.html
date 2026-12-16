@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=58">
+  <link rel="stylesheet" href="css/style.css?v=60">
 </head>
 <body>
 
@@ -184,6 +184,24 @@
       <!-- Appearance & Storage Settings -->
       <div class="sidebar-section-label">সেটিংস ও সুরক্ষা</div>
       <div class="sidebar-menu-list">
+        <!-- Reading Layout (Card Mode vs Normal Mode) Segmented Toggle -->
+        <div class="sidebar-theme-panel" id="sidebar-layout-panel">
+          <div class="sidebar-theme-header">
+            <span class="sidebar-theme-title">লেআউট</span>
+            <span class="sidebar-theme-sub">আয়াত পড়ার ধরন বাছাই করুন</span>
+          </div>
+          <div class="sidebar-theme-segmented" role="group" aria-label="পড়ার লেআউট নির্বাচন">
+            <button type="button" class="theme-seg-btn active" id="sidebar-layout-card" data-layout-choice="card" aria-pressed="true" aria-label="কার্ড মোড">
+              <span class="theme-seg-icon" id="sidebar-layout-card-icon" aria-hidden="true"></span>
+              <span>কার্ড মোড</span>
+            </button>
+            <button type="button" class="theme-seg-btn" id="sidebar-layout-normal" data-layout-choice="normal" aria-pressed="false" aria-label="নরমাল মোড">
+              <span class="theme-seg-icon" id="sidebar-layout-normal-icon" aria-hidden="true"></span>
+              <span>নরমাল মোড</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Light / Dark Mode Sun & Moon Segmented Toggle -->
         <div class="sidebar-theme-panel" id="sidebar-theme-panel">
           <div class="sidebar-theme-header">
@@ -564,10 +582,11 @@
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
   <script charset="UTF-8" src="js/tajweed-engine.js?v=58"></script>
   <script charset="UTF-8" src="js/ayah-share-card.js?v=58"></script>
-  <script charset="UTF-8" src="js/topics-view.js?v=58"></script>
+  <script charset="UTF-8" src="js/topics-view.js?v=59"></script>
   <script charset="UTF-8" src="js/bookmark-folders.js?v=58"></script>
   <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
-  <script charset="UTF-8" src="js/app.js?v=58"></script>
+  <script charset="UTF-8" src="js/reading-layout.js?v=59"></script>
+  <script charset="UTF-8" src="js/app.js?v=59"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)
@@ -600,6 +619,9 @@
     setIcon('icon-download-menu', Icons.download);
     setIcon('sidebar-icon-install', Icons.download);
     setIcon('sidebar-icon-shield', Icons.shieldCheck);
+    setIcon('sidebar-layout-card-icon', Icons.layers);
+    setIcon('sidebar-layout-normal-icon', Icons.book);
+    if (window.ReadingLayout) window.ReadingLayout.syncUI();
     if (window.syncThemeUI) window.syncThemeUI();
 
     // Bottom Navigation & Download Icons
@@ -639,6 +661,7 @@
       document.body.classList.add('overlay-open');
       refreshOfflineDataStatusUI();
       updateStoragePersistenceUI();
+      if (window.ReadingLayout) window.ReadingLayout.syncUI();
       if (window.syncThemeUI) window.syncThemeUI();
       if (window.PWAInstall && typeof window.PWAInstall.syncUI === 'function') {
         window.PWAInstall.syncUI();
@@ -676,6 +699,25 @@
         };
       }
     });
+
+    // Sidebar Reading Layout (Card Mode vs Normal Mode) Segmented Toggle
+    const sidebarLayoutCardBtn = document.getElementById('sidebar-layout-card');
+    const sidebarLayoutNormalBtn = document.getElementById('sidebar-layout-normal');
+    function applySidebarLayoutChoice(choice) {
+      if (window.ReadingLayout) {
+        window.ReadingLayout.setLayout(choice);
+        window.ReadingLayout.syncUI();
+      }
+      if (window.QuranApp && typeof window.QuranApp.onReadingLayoutChanged === 'function') {
+        window.QuranApp.onReadingLayoutChanged(choice);
+      }
+    }
+    if (sidebarLayoutCardBtn) {
+      sidebarLayoutCardBtn.onclick = () => applySidebarLayoutChoice('card');
+    }
+    if (sidebarLayoutNormalBtn) {
+      sidebarLayoutNormalBtn.onclick = () => applySidebarLayoutChoice('normal');
+    }
 
     // Sidebar Light / Dark Mode Sun & Moon Segmented Toggle
     const sidebarLightBtn = document.getElementById('sidebar-theme-light');
