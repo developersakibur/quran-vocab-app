@@ -235,11 +235,24 @@
     `;
   }
 
+  function syncUI() {
+    const enabled = isEnabled();
+    if (typeof document !== 'undefined') {
+      const switchBtn = document.getElementById('sidebar-toggle-tajweed');
+      if (switchBtn) {
+        switchBtn.classList.toggle('active', enabled);
+        switchBtn.setAttribute('aria-checked', enabled ? 'true' : 'false');
+      }
+    }
+    return enabled;
+  }
+
   const TajweedEngine = {
     LEGEND_ITEMS,
     highlightTajweedHtml,
     isEnabled,
     setEnabled,
+    syncUI,
     renderLegendHtml,
   };
 

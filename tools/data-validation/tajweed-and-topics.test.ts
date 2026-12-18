@@ -203,5 +203,71 @@ test('ReadingLayout persists Card/Normal mode, classifies taps, and clamps toolt
   });
   assert.equal(middleWord.placement, 'top');
   assert.ok(middleWord.top < 260);
+
+  // Hide-meanings persistence
+  assert.equal(ReadingLayout.getHideMeanings(), false);
+  ReadingLayout.setHideMeanings(true);
+  assert.equal(ReadingLayout.getHideMeanings(), true);
+  assert.equal(store.get(ReadingLayout.HIDE_MEANINGS_KEY), '1');
+  ReadingLayout.setHideMeanings(false);
+  assert.equal(ReadingLayout.getHideMeanings(), false);
 });
+
+test('TajweedEngine persists enabled state across localStorage reads', () => {
+  const store = new Map<string, string>();
+  (globalThis as Record<string, unknown>).localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+  };
+
+  assert.equal(TajweedEngine.isEnabled(), false);
+  TajweedEngine.setEnabled(true);
+  assert.equal(TajweedEngine.isEnabled(), true);
+  TajweedEngine.setEnabled(false);
+  assert.equal(TajweedEngine.isEnabled(), false);
+});
+
+test('CSS --bangla-scale applies only to word/surah meaning elements and preview, not system-wide UI', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const lines = css.split('\n');
+  const selectorsUsingScale: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].includes('--bangla-scale')) {
+      // Walk backward to nearest CSS selector line ending with '{'
+      let sel = '';
+      for (let j = i; j >= Math.max(0, i - 15); j--) {
+        if (lines[j].includes('{')) {
+          sel = lines[j].trim();
+          break;
+        }
+      }
+      selectorsUsingScale.push(sel);
+    }
+  }
+
+  const allowedFragments = [
+    '.word-token-bn',
+    '.ayah-translation-box',
+    '.word-hero-bn',
+    '.ayah-highlight-bn',
+    '.concordance-table td.col-meaning',
+    '.sidebar-font-preview-bn',
+    '.word-meaning-tooltip',
+  ];
+
+  assert.ok(selectorsUsingScale.length >= 6, 'Expected meaning selectors to use --bangla-scale');
+  for (const sel of selectorsUsingScale) {
+    assert.ok(
+      allowedFragments.some((frag) => sel.includes(frag)),
+      `Unexpected UI selector scaling with --bangla-scale: ${sel}`
+    );
+  }
+});
+
 

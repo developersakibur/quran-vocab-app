@@ -8,6 +8,7 @@
   }
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   const STORAGE_KEY = 'quran-reading-layout-v1';
+  const HIDE_MEANINGS_KEY = 'quran-hide-meanings-v1';
   const VALID_LAYOUTS = new Set(['card', 'normal']);
 
   function normalizeLayout(value) {
@@ -35,6 +36,25 @@
 
   function isNormalMode(layout) {
     return normalizeLayout(layout !== undefined ? layout : getLayout()) === 'normal';
+  }
+
+  function getHideMeanings() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        return localStorage.getItem(HIDE_MEANINGS_KEY) === '1';
+      }
+    } catch (_err) {}
+    return false;
+  }
+
+  function setHideMeanings(enabled) {
+    const next = Boolean(enabled);
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(HIDE_MEANINGS_KEY, next ? '1' : '0');
+      }
+    } catch (_err) {}
+    return next;
   }
 
   /**
@@ -69,8 +89,8 @@
     } = input || {};
 
     const wRect = wordRect || { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
-    const safeW = Math.max(80, Number(tooltipWidth) || 160);
-    const safeH = Math.max(36, Number(tooltipHeight) || 46);
+    const safeW = Math.max(48, Number(tooltipWidth) || 140);
+    const safeH = Math.max(34, Number(tooltipHeight) || 44);
     const vpW = Math.max(safeW + margin * 2, Number(viewportWidth) || 390);
     const vpH = Math.max(safeH + margin * 2, Number(viewportHeight) || 844);
 
@@ -89,8 +109,10 @@
       top = Math.max(topbarBottom + 6, Math.round((Number(wRect.top) || 0) - safeH - gap));
     }
 
+    // Keep the rotated 10x10 arrow strictly inside the straight border segment (away from 9px rounded corners)
+    const cornerSafePad = Math.min(Math.floor(safeW / 2), 16);
     const rawArrowOffset = Math.round(anchorX - left);
-    const arrowLeft = Math.min(safeW - 14, Math.max(14, rawArrowOffset));
+    const arrowLeft = Math.min(safeW - cornerSafePad, Math.max(cornerSafePad, rawArrowOffset));
 
     return {
       left,
@@ -103,22 +125,26 @@
   function syncUI(viewEl) {
     const layout = getLayout();
     const normal = layout === 'normal';
+    const hideMeanings = getHideMeanings();
 
     if (typeof document !== 'undefined') {
       const targetView = viewEl || document.getElementById('view-ayahs');
       if (targetView) {
         targetView.classList.toggle('reading-layout-normal', normal);
+        targetView.classList.toggle('hide-meanings-mode', hideMeanings);
       }
 
-      const cardBtn = document.getElementById('sidebar-layout-card');
-      const normalBtn = document.getElementById('sidebar-layout-normal');
-      if (cardBtn) {
-        cardBtn.classList.toggle('active', !normal);
-        cardBtn.setAttribute('aria-pressed', !normal ? 'true' : 'false');
+      const isWordByWord = !normal;
+      const wbwBtn = document.getElementById('sidebar-toggle-word-by-word');
+      if (wbwBtn) {
+        wbwBtn.classList.toggle('active', isWordByWord);
+        wbwBtn.setAttribute('aria-checked', isWordByWord ? 'true' : 'false');
       }
-      if (normalBtn) {
-        normalBtn.classList.toggle('active', normal);
-        normalBtn.setAttribute('aria-pressed', normal ? 'true' : 'false');
+
+      const hideBtn = document.getElementById('sidebar-toggle-hide-meanings');
+      if (hideBtn) {
+        hideBtn.classList.toggle('active', hideMeanings);
+        hideBtn.setAttribute('aria-checked', hideMeanings ? 'true' : 'false');
       }
     }
 
@@ -127,11 +153,14 @@
 
   return {
     STORAGE_KEY,
+    HIDE_MEANINGS_KEY,
     VALID_LAYOUTS: Array.from(VALID_LAYOUTS),
     normalizeLayout,
     getLayout,
     setLayout,
     isNormalMode,
+    getHideMeanings,
+    setHideMeanings,
     classifyWordTap,
     computeTooltipPosition,
     syncUI

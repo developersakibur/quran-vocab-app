@@ -11,6 +11,7 @@
 
   const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
   let cachedCatalog = null;
+  let activeTopicRefreshFn = null;
 
   function toBn(val) {
     return String(val ?? '').replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)]);
@@ -56,6 +57,7 @@
     // MODE A: TOPIC DIRECTORY GRID (বিষয় বাছাই)
     // ----------------------------------------------------------
     if (!selectedTopicId) {
+      activeTopicRefreshFn = null;
       const totalVerses = topics.reduce((sum, t) => sum + (t.verses ? t.verses.length : 0), 0);
       let query = '';
 
@@ -188,9 +190,57 @@
     }
 
     const Tajweed = global.TajweedEngine;
-    let tajweedOn = Boolean(Tajweed && Tajweed.isEnabled());
+    const Editions = global.QuranEditions;
+    const selectedTranslationIds = Editions && typeof Editions.getSelectedTranslationIds === 'function'
+      ? Editions.getSelectedTranslationIds()
+      : ['bn_muhiuddin'];
+
+    const extraTranslationsBySurah = new Map();
+    if (Editions && typeof Editions.loadSelectedTranslationsForSurah === 'function' && selectedTranslationIds.some((id) => id !== 'bn_muhiuddin')) {
+      await Promise.all(
+        uniqueSurahs.map(async (sNum) => {
+          try {
+            const list = await Editions.loadSelectedTranslationsForSurah(sNum, surahDataMap.get(sNum) || null);
+            extraTranslationsBySurah.set(sNum, list);
+          } catch (_e) {}
+        })
+      );
+    }
+
+    function escapeTopicHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderTopicTranslationsHtml(ayah) {
+      const list = extraTranslationsBySurah.get(Number(ayah.surah));
+      const showAuthors = selectedTranslationIds.length > 1 || (selectedTranslationIds[0] && selectedTranslationIds[0] !== 'bn_muhiuddin');
+      return selectedTranslationIds.map((id) => {
+        const ed = Editions ? Editions.getEdition(id) : null;
+        const title = ed ? ed.title_bn : 'মাওলানা মুহিউদ্দীন খান';
+        let text = '';
+        if (Array.isArray(list)) {
+          const match = list.find((it) => it.edition && it.edition.id === id);
+          if (match && match.ayahs && match.ayahs[String(ayah.ayah)]) {
+            text = match.ayahs[String(ayah.ayah)];
+          }
+        }
+        if (!text && id === 'bn_muhiuddin') {
+          text = ayah.translation_bn || '';
+        }
+        const authorHtml = showAuthors ? `<div class="ayah-trans-author">${escapeTopicHtml(title)}</div>` : '';
+        const bodyHtml = text
+          ? `<p class="ayah-translation-box-text">${escapeTopicHtml(text)}</p>`
+          : `<p class="ayah-translation-box-text ayah-trans-missing">অফলাইনে সংরক্ষিত নেই — অনুবাদ ম্যানেজার থেকে ডাউনলোড করুন</p>`;
+        return `<div class="ayah-trans-item">${authorHtml}${bodyHtml}</div>`;
+      }).join('');
+    }
 
     function renderTopicContent() {
+      const tajweedOn = Boolean(Tajweed && Tajweed.isEnabled());
       const legendHtml = tajweedOn && Tajweed ? Tajweed.renderLegendHtml() : '';
 
       container.innerHTML = `
@@ -199,15 +249,6 @@
             <button type="button" class="topic-back-inline-btn" id="btn-topic-back-list">
               <span class="icon" aria-hidden="true">${Icons.arrowLeft || ''}</span>
               <span>সব বিষয়</span>
-            </button>
-            <button
-              type="button"
-              class="tajweed-toggle-btn ${tajweedOn ? 'active' : ''}"
-              id="btn-topic-tajweed-toggle"
-              aria-pressed="${tajweedOn ? 'true' : 'false'}"
-            >
-              <span class="tajweed-toggle-dot" aria-hidden="true"></span>
-              <span>তাজবীদ</span>
             </button>
           </div>
           <h2 class="topic-detail-title">${topic.title_bn}</h2>
@@ -222,21 +263,13 @@
       const backBtn = container.querySelector('#btn-topic-back-list');
       if (backBtn) backBtn.onclick = onBackToTopics;
 
-      const tjBtn = container.querySelector('#btn-topic-tajweed-toggle');
-      if (tjBtn && Tajweed) {
-        tjBtn.onclick = () => {
-          tajweedOn = !tajweedOn;
-          Tajweed.setEnabled(tajweedOn);
-          renderTopicContent();
-        };
-      }
-
       const listMount = container.querySelector('#topic-ayah-list');
       resolvedAyahs.forEach((ayah) => {
         const card = document.createElement('article');
         card.className = 'ayah-card topic-ayah-card';
 
-        const arabicHtml = tajweedOn && Tajweed
+        const tajweedOnNow = Boolean(Tajweed && Tajweed.isEnabled());
+        const arabicHtml = tajweedOnNow && Tajweed
           ? Tajweed.highlightTajweedHtml(ayah.arabic)
           : String(ayah.arabic || '');
 
@@ -258,7 +291,7 @@
 
           <div class="topic-ayah-arabic" dir="rtl">${arabicHtml}</div>
           <div class="ayah-translation-box">
-            <p class="ayah-translation-text">${ayah.translation_bn || ''}</p>
+            ${renderTopicTranslationsHtml(ayah)}
           </div>
 
           <details class="topic-wbw-details">
@@ -345,11 +378,17 @@
       });
     }
 
+    activeTopicRefreshFn = renderTopicContent;
     renderTopicContent();
   }
 
   global.TopicsView = {
     loadTopicsCatalog,
     render: renderTopicsView,
+    refreshTajweed: () => {
+      if (typeof activeTopicRefreshFn === 'function') {
+        activeTopicRefreshFn();
+      }
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

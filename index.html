@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=61">
+  <link rel="stylesheet" href="css/style.css?v=66">
 </head>
 <body>
 
@@ -71,6 +71,106 @@
     </div>
 
     <div class="sidebar-body">
+      <!-- Unified Quick Reading & Display Settings (Top of Hamburger Menu) -->
+      <section class="sidebar-quick-settings" id="sidebar-quick-settings" aria-label="সাধারণ পঠন ও ডিসপ্লে সেটিংস">
+        <div class="sidebar-quick-settings-head">
+          <span class="sidebar-quick-settings-title">সাধারণ সেটিংস</span>
+        </div>
+
+        <!-- Compact Segmented Row: Theme Mode (Light / Dark) -->
+        <div class="sidebar-setting-row" id="sidebar-theme-panel">
+          <span class="sidebar-setting-label">থিম মোড</span>
+          <div class="sidebar-theme-segmented sidebar-seg-compact" role="group" aria-label="থিম মোড নির্বাচন">
+            <button type="button" class="theme-seg-btn active" id="sidebar-theme-light" data-theme-choice="light" aria-pressed="true" aria-label="লাইট মোড">
+              <span class="theme-seg-icon sun" id="sidebar-sun-icon" aria-hidden="true"></span>
+              <span>লাইট</span>
+            </button>
+            <button type="button" class="theme-seg-btn" id="sidebar-theme-dark" data-theme-choice="dark" aria-pressed="false" aria-label="ডার্ক মোড">
+              <span class="theme-seg-icon moon" id="sidebar-moon-icon" aria-hidden="true"></span>
+              <span>ডার্ক</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Common Toggle Switches: Word-by-Word Quran, Tajweed Colors & Hide Meanings -->
+        <div class="sidebar-switch-list">
+          <button type="button" class="sidebar-switch-row active" id="sidebar-toggle-word-by-word" role="switch" aria-checked="true" aria-label="শব্দে শব্দে কুরআন">
+            <span class="sidebar-switch-meta">
+              <span class="sidebar-switch-title">শব্দে শব্দে কুরআন</span>
+              <span class="sidebar-switch-sub">প্রতিটি শব্দের আলাদা অর্থ দেখান</span>
+            </span>
+            <span class="sidebar-switch-track" aria-hidden="true">
+              <span class="sidebar-switch-thumb"></span>
+            </span>
+          </button>
+
+          <button type="button" class="sidebar-switch-row" id="sidebar-toggle-tajweed" role="switch" aria-checked="false" aria-label="তাজবীদ কালার দেখান">
+            <span class="sidebar-switch-meta">
+              <span class="sidebar-switch-title">তাজবীদ কালার</span>
+              <span class="sidebar-switch-sub">আরবি হরফে তাজবীদ রঙ</span>
+            </span>
+            <span class="sidebar-switch-track" aria-hidden="true">
+              <span class="sidebar-switch-thumb"></span>
+            </span>
+          </button>
+
+          <button type="button" class="sidebar-switch-row" id="sidebar-toggle-hide-meanings" role="switch" aria-checked="false" aria-label="অর্থ লুকান">
+            <span class="sidebar-switch-meta">
+              <span class="sidebar-switch-title">অর্থ লুকান</span>
+              <span class="sidebar-switch-sub">নিজেকে যাচাই করতে অর্থ হাইড রাখুন</span>
+            </span>
+            <span class="sidebar-switch-track" aria-hidden="true">
+              <span class="sidebar-switch-thumb"></span>
+            </span>
+          </button>
+
+          <button type="button" class="sidebar-action-row" id="sidebar-open-translations-btn" aria-label="বাংলা অনুবাদ ও তাফসির নির্বাচন করুন">
+            <span class="sidebar-switch-meta">
+              <span class="sidebar-switch-title">বাংলা অনুবাদ (তরজমা)</span>
+              <span class="sidebar-switch-sub" id="sidebar-translations-summary">মাওলানা মুহিউদ্দীন খান</span>
+            </span>
+            <span class="sidebar-action-badge tabular-nums" id="sidebar-translations-badge">১টি</span>
+          </button>
+        </div>
+
+        <!-- Arabic & Bangla Meaning Font Size Settings -->
+        <div class="sidebar-font-panel sidebar-font-panel-embedded" id="sidebar-font-panel" aria-label="ফন্ট সাইজ সেটিংস">
+          <div class="sidebar-font-header">
+            <span class="sidebar-font-title">ফন্ট সাইজ</span>
+            <button type="button" class="sidebar-font-reset-btn" id="sidebar-font-reset-btn">রিসেট</button>
+          </div>
+
+          <div class="sidebar-font-group">
+            <div class="sidebar-font-label-row">
+              <label class="sidebar-font-label" for="sidebar-font-arabic-range">আরবী ফন্ট</label>
+              <span class="sidebar-font-pct" id="sidebar-font-arabic-val">১০০%</span>
+            </div>
+            <div class="sidebar-font-controls">
+              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-arabic-dec" aria-label="আরবী ফন্ট ছোট করুন">−</button>
+              <input type="range" class="sidebar-font-range" id="sidebar-font-arabic-range" min="0.75" max="1.6" step="0.05" value="1" aria-label="আরবী ফন্ট সাইজ">
+              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-arabic-inc" aria-label="আরবী ফন্ট বড় করুন">+</button>
+            </div>
+          </div>
+
+          <div class="sidebar-font-group">
+            <div class="sidebar-font-label-row">
+              <label class="sidebar-font-label" for="sidebar-font-bangla-range">বাংলা অর্থ ফন্ট</label>
+              <span class="sidebar-font-pct" id="sidebar-font-bangla-val">১০০%</span>
+            </div>
+            <div class="sidebar-font-controls">
+              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-bangla-dec" aria-label="বাংলা অর্থ ফন্ট ছোট করুন">−</button>
+              <input type="range" class="sidebar-font-range" id="sidebar-font-bangla-range" min="0.75" max="1.6" step="0.05" value="1" aria-label="বাংলা অর্থ ফন্ট সাইজ">
+              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-bangla-inc" aria-label="বাংলা অর্থ ফন্ট বড় করুন">+</button>
+            </div>
+          </div>
+
+          <div class="sidebar-font-preview" aria-label="ফন্ট সাইজ নমুনা">
+            <span class="sidebar-font-preview-bn">আল্লাহর নামে</span>
+            <span class="sidebar-font-preview-ar" dir="rtl">بِسْمِ اللَّهِ</span>
+          </div>
+        </div>
+      </section>
+
       <!-- Account Dashboard Card -->
       <button type="button" class="sidebar-account-card" id="sidebar-auth-btn" data-nav="account">
         <div class="sidebar-account-avatar" id="sidebar-user-icon"></div>
@@ -172,6 +272,15 @@
           </div>
         </div>
 
+        <button type="button" class="sidebar-menu-item highlight-offline" id="sidebar-translations-download-btn">
+          <span class="sidebar-item-icon" id="sidebar-icon-translations-dl"></span>
+          <span class="sidebar-item-text">
+            <strong>বাংলা অনুবাদ ডাউনলোড</strong>
+            <small id="sidebar-translations-dl-status">১/৭টি অফলাইনে আছে • একসাথে নামান</small>
+          </span>
+          <span class="sidebar-badge" id="sidebar-translations-dl-badge">ম্যানেজ</span>
+        </button>
+
         <button type="button" class="sidebar-menu-item" id="menu-download-btn" data-nav="downloads">
           <span class="sidebar-item-icon" id="icon-download-menu"></span>
           <span class="sidebar-item-text">
@@ -181,45 +290,9 @@
         </button>
       </div>
 
-      <!-- Appearance & Storage Settings -->
-      <div class="sidebar-section-label">সেটিংস ও সুরক্ষা</div>
+      <!-- App Install & Storage Protection -->
+      <div class="sidebar-section-label">অ্যাপ ও সুরক্ষা</div>
       <div class="sidebar-menu-list">
-        <!-- Reading Layout (Card Mode vs Normal Mode) Segmented Toggle -->
-        <div class="sidebar-theme-panel" id="sidebar-layout-panel">
-          <div class="sidebar-theme-header">
-            <span class="sidebar-theme-title">লেআউট</span>
-            <span class="sidebar-theme-sub">আয়াত পড়ার ধরন বাছাই করুন</span>
-          </div>
-          <div class="sidebar-theme-segmented" role="group" aria-label="পড়ার লেআউট নির্বাচন">
-            <button type="button" class="theme-seg-btn active" id="sidebar-layout-card" data-layout-choice="card" aria-pressed="true" aria-label="কার্ড মোড">
-              <span class="theme-seg-icon" id="sidebar-layout-card-icon" aria-hidden="true"></span>
-              <span>কার্ড মোড</span>
-            </button>
-            <button type="button" class="theme-seg-btn" id="sidebar-layout-normal" data-layout-choice="normal" aria-pressed="false" aria-label="নরমাল মোড">
-              <span class="theme-seg-icon" id="sidebar-layout-normal-icon" aria-hidden="true"></span>
-              <span>নরমাল মোড</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Light / Dark Mode Sun & Moon Segmented Toggle -->
-        <div class="sidebar-theme-panel" id="sidebar-theme-panel">
-          <div class="sidebar-theme-header">
-            <span class="sidebar-theme-title">থিম মোড</span>
-            <span class="sidebar-theme-sub">চোখের আরামের জন্য থিম বাছাই করুন</span>
-          </div>
-          <div class="sidebar-theme-segmented" role="group" aria-label="থিম মোড নির্বাচন">
-            <button type="button" class="theme-seg-btn active" id="sidebar-theme-light" data-theme-choice="light" aria-pressed="true" aria-label="লাইট মোড">
-              <span class="theme-seg-icon sun" id="sidebar-sun-icon" aria-hidden="true"></span>
-              <span>লাইট</span>
-            </button>
-            <button type="button" class="theme-seg-btn" id="sidebar-theme-dark" data-theme-choice="dark" aria-pressed="false" aria-label="ডার্ক মোড">
-              <span class="theme-seg-icon moon" id="sidebar-moon-icon" aria-hidden="true"></span>
-              <span>ডার্ক</span>
-            </button>
-          </div>
-        </div>
-
         <button type="button" class="sidebar-menu-item highlight-offline" id="sidebar-install-btn" style="display:none">
           <span class="sidebar-item-icon" id="sidebar-icon-install"></span>
           <span class="sidebar-item-text">
@@ -236,43 +309,6 @@
             <small id="sidebar-persist-sub">ক্যাশ ক্লিয়ার থেকে অফলাইন ডাটা রক্ষা করুন</small>
           </span>
         </button>
-
-        <!-- Arabic & Bangla Font Size Settings -->
-        <div class="sidebar-font-panel" id="sidebar-font-panel" aria-label="ফন্ট সাইজ সেটিংস">
-          <div class="sidebar-font-header">
-            <span class="sidebar-font-title">ফন্ট সাইজ সেটিংস</span>
-            <button type="button" class="sidebar-font-reset-btn" id="sidebar-font-reset-btn">রিসেট</button>
-          </div>
-
-          <div class="sidebar-font-group">
-            <div class="sidebar-font-label-row">
-              <label class="sidebar-font-label" for="sidebar-font-arabic-range">আরবী ফন্ট</label>
-              <span class="sidebar-font-pct" id="sidebar-font-arabic-val">১০০%</span>
-            </div>
-            <div class="sidebar-font-controls">
-              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-arabic-dec" aria-label="আরবী ফন্ট ছোট করুন">−</button>
-              <input type="range" class="sidebar-font-range" id="sidebar-font-arabic-range" min="0.75" max="1.6" step="0.05" value="1" aria-label="আরবী ফন্ট সাইজ">
-              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-arabic-inc" aria-label="আরবী ফন্ট বড় করুন">+</button>
-            </div>
-          </div>
-
-          <div class="sidebar-font-group">
-            <div class="sidebar-font-label-row">
-              <label class="sidebar-font-label" for="sidebar-font-bangla-range">বাংলা ফন্ট</label>
-              <span class="sidebar-font-pct" id="sidebar-font-bangla-val">১০০%</span>
-            </div>
-            <div class="sidebar-font-controls">
-              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-bangla-dec" aria-label="বাংলা ফন্ট ছোট করুন">−</button>
-              <input type="range" class="sidebar-font-range" id="sidebar-font-bangla-range" min="0.75" max="1.6" step="0.05" value="1" aria-label="বাংলা ফন্ট সাইজ">
-              <button type="button" class="sidebar-font-step-btn" id="sidebar-font-bangla-inc" aria-label="বাংলা ফন্ট বড় করুন">+</button>
-            </div>
-          </div>
-
-          <div class="sidebar-font-preview" aria-label="ফন্ট সাইজ নমুনা">
-            <span class="sidebar-font-preview-bn">আল্লাহর নামে</span>
-            <span class="sidebar-font-preview-ar" dir="rtl">بِسْمِ اللَّهِ</span>
-          </div>
-        </div>
       </div>
     </div>
   </aside>
@@ -572,21 +608,22 @@
   <script src="js/config.js?v=35"></script>
   <script src="js/data/surahs-meta-data.js?v=41"></script>
   <script src="js/smart-flashcard-engine.js?v=44"></script>
-  <script src="js/db/quran-db.js?v=55"></script>
+  <script src="js/db/quran-db.js?v=63"></script>
   <script src="js/storage/storage-manager.js?v=35"></script>
   <script src="js/reading-history.js?v=45"></script>
   <script src="js/progress-chart.js?v=44"></script>
   <script src="js/mcq-frequency-groups.js?v=47"></script>
   <script src="js/ayah-quiz-roadmap.js?v=45"></script>
-  <script src="js/audio-download-manager.js?v=53"></script>
+  <script src="js/audio-download-manager.js?v=63"></script>
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
-  <script charset="UTF-8" src="js/tajweed-engine.js?v=58"></script>
+  <script charset="UTF-8" src="js/tajweed-engine.js?v=64"></script>
   <script charset="UTF-8" src="js/ayah-share-card.js?v=58"></script>
-  <script charset="UTF-8" src="js/topics-view.js?v=59"></script>
+  <script charset="UTF-8" src="js/topics-view.js?v=66"></script>
   <script charset="UTF-8" src="js/bookmark-folders.js?v=58"></script>
   <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
-  <script charset="UTF-8" src="js/reading-layout.js?v=59"></script>
-  <script charset="UTF-8" src="js/app.js?v=62"></script>
+  <script charset="UTF-8" src="js/reading-layout.js?v=66"></script>
+  <script charset="UTF-8" src="js/quran-editions.js?v=66"></script>
+  <script charset="UTF-8" src="js/app.js?v=66"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)
@@ -616,12 +653,13 @@
     setIcon('sidebar-icon-bookmarks', Icons.starFilled);
     setIcon('sidebar-icon-account-nav', Icons.user);
     setIcon('sidebar-icon-database', Icons.database);
+    setIcon('sidebar-icon-translations-dl', Icons.book);
     setIcon('icon-download-menu', Icons.download);
     setIcon('sidebar-icon-install', Icons.download);
     setIcon('sidebar-icon-shield', Icons.shieldCheck);
-    setIcon('sidebar-layout-card-icon', Icons.layers);
-    setIcon('sidebar-layout-normal-icon', Icons.book);
     if (window.ReadingLayout) window.ReadingLayout.syncUI();
+    if (window.TajweedEngine) window.TajweedEngine.syncUI();
+    if (window.QuranEditions) window.QuranEditions.syncExternalSummaryUI();
     if (window.syncThemeUI) window.syncThemeUI();
 
     // Bottom Navigation & Download Icons
@@ -662,6 +700,8 @@
       refreshOfflineDataStatusUI();
       updateStoragePersistenceUI();
       if (window.ReadingLayout) window.ReadingLayout.syncUI();
+      if (window.TajweedEngine) window.TajweedEngine.syncUI();
+      if (window.QuranEditions) window.QuranEditions.syncExternalSummaryUI();
       if (window.syncThemeUI) window.syncThemeUI();
       if (window.PWAInstall && typeof window.PWAInstall.syncUI === 'function') {
         window.PWAInstall.syncUI();
@@ -700,23 +740,18 @@
       }
     });
 
-    // Sidebar Reading Layout (Card Mode vs Normal Mode) Segmented Toggle
-    const sidebarLayoutCardBtn = document.getElementById('sidebar-layout-card');
-    const sidebarLayoutNormalBtn = document.getElementById('sidebar-layout-normal');
-    function applySidebarLayoutChoice(choice) {
-      if (window.ReadingLayout) {
-        window.ReadingLayout.setLayout(choice);
+    // Sidebar Word-by-Word Quran Toggle Switch (ON = word-by-word cards, OFF = normal plain reading)
+    const sidebarWbwBtn = document.getElementById('sidebar-toggle-word-by-word');
+    if (sidebarWbwBtn) {
+      sidebarWbwBtn.onclick = () => {
+        if (!window.ReadingLayout) return;
+        const nextLayout = window.ReadingLayout.isNormalMode() ? 'card' : 'normal';
+        window.ReadingLayout.setLayout(nextLayout);
         window.ReadingLayout.syncUI();
-      }
-      if (window.QuranApp && typeof window.QuranApp.onReadingLayoutChanged === 'function') {
-        window.QuranApp.onReadingLayoutChanged(choice);
-      }
-    }
-    if (sidebarLayoutCardBtn) {
-      sidebarLayoutCardBtn.onclick = () => applySidebarLayoutChoice('card');
-    }
-    if (sidebarLayoutNormalBtn) {
-      sidebarLayoutNormalBtn.onclick = () => applySidebarLayoutChoice('normal');
+        if (window.QuranApp && typeof window.QuranApp.onReadingLayoutChanged === 'function') {
+          window.QuranApp.onReadingLayoutChanged(nextLayout);
+        }
+      };
     }
 
     // Sidebar Light / Dark Mode Sun & Moon Segmented Toggle
@@ -732,6 +767,44 @@
         if (typeof window.setTheme === 'function') window.setTheme('dark');
       };
     }
+
+    // Sidebar Common Toggles: Tajweed Color & Hide Meanings
+    const sidebarTajweedBtn = document.getElementById('sidebar-toggle-tajweed');
+    if (sidebarTajweedBtn) {
+      sidebarTajweedBtn.onclick = () => {
+        if (!window.TajweedEngine) return;
+        const nextVal = !window.TajweedEngine.isEnabled();
+        window.TajweedEngine.setEnabled(nextVal);
+        window.TajweedEngine.syncUI();
+        if (window.QuranApp && typeof window.QuranApp.onTajweedChanged === 'function') {
+          window.QuranApp.onTajweedChanged(nextVal);
+        }
+      };
+    }
+
+    const sidebarHideMeaningsBtn = document.getElementById('sidebar-toggle-hide-meanings');
+    if (sidebarHideMeaningsBtn) {
+      sidebarHideMeaningsBtn.onclick = () => {
+        if (!window.ReadingLayout) return;
+        const nextVal = !window.ReadingLayout.getHideMeanings();
+        window.ReadingLayout.setHideMeanings(nextVal);
+        window.ReadingLayout.syncUI();
+        if (window.QuranApp && typeof window.QuranApp.onHideMeaningsChanged === 'function') {
+          window.QuranApp.onHideMeaningsChanged(nextVal);
+        }
+      };
+    }
+
+    const openTranslationsManager = () => {
+      closeSidebar();
+      if (window.QuranEditions && typeof window.QuranEditions.openManagerModal === 'function') {
+        window.QuranEditions.openManagerModal();
+      }
+    };
+    const sidebarOpenTranslationsBtn = document.getElementById('sidebar-open-translations-btn');
+    if (sidebarOpenTranslationsBtn) sidebarOpenTranslationsBtn.onclick = openTranslationsManager;
+    const sidebarTranslationsDlBtn = document.getElementById('sidebar-translations-download-btn');
+    if (sidebarTranslationsDlBtn) sidebarTranslationsDlBtn.onclick = openTranslationsManager;
 
     // Sidebar Persistent Storage Button
     const sidebarPersistBtn = document.getElementById('sidebar-persist-btn');

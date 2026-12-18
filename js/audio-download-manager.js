@@ -13,12 +13,14 @@
   const AUDIO_CACHE = 'quran-audio-v1';
   const MANIFEST_STORAGE_KEY = 'quran-audio-index-v1';
   const LEGACY_STORAGE_BYTES_KEY = 'quran-app:last-storage-bytes-v1';
-  const SURAH_AUDIO_BASE = 'https://audio-cdn.tarteel.ai/quran/surah/alafasy/murattal/mp3';
+  const SURAH_AUDIO_MP3_BASE = 'https://audio-cdn.tarteel.ai/quran/surah/alafasy/murattal/mp3';
+  const SURAH_AUDIO_OPUS_BASE = 'https://audio-cdn.tarteel.ai/quran/surah/alafasy/murattal/opus';
+  const SURAH_AUDIO_BASE = SURAH_AUDIO_OPUS_BASE;
   const WORD_AUDIO_BASE = 'https://audio.qurancdn.com/wbw';
 
   const AUDIO_MANIFEST_VERSION = 1;
   const DEFAULT_WORD_AUDIO_BYTES = 16 * 1024;
-  const DEFAULT_SURAH_AUDIO_FALLBACK_BYTES = 2400000;
+  const DEFAULT_SURAH_AUDIO_FALLBACK_BYTES = 1450000;
   const MAX_PARALLEL_SURAH_DOWNLOADS = 3;
   const MAX_PARALLEL_WORD_SURAH_TASKS = 3;
   const WORD_AUDIO_CONCURRENCY = 12;
@@ -47,6 +49,81 @@
     };
   }
 
+  let cachedOpusSupport = null;
+
+  function supportsOpusAudio(audioProbe) {
+    if (!audioProbe && cachedOpusSupport !== null) return cachedOpusSupport;
+    let supported = false;
+    try {
+      const probe = audioProbe || (typeof Audio !== 'undefined' ? new Audio() : null);
+      if (probe && typeof probe.canPlayType === 'function') {
+        const oggOpus = probe.canPlayType('audio/ogg; codecs="opus"');
+        const rawOpus = probe.canPlayType('audio/opus');
+        supported = oggOpus === 'probably' || oggOpus === 'maybe' || rawOpus === 'probably' || rawOpus === 'maybe';
+      }
+    } catch (e) {
+      supported = false;
+    }
+    if (!audioProbe) cachedOpusSupport = supported;
+    return supported;
+  }
+
+  function normalizeSurahAudioFormat(format) {
+    return String(format || '').toLowerCase() === 'mp3' ? 'mp3' : 'opus';
+  }
+
+  function getPreferredSurahAudioFormat(audioProbe) {
+    return supportsOpusAudio(audioProbe) ? 'opus' : 'mp3';
+  }
+
+  function getSurahAudioUrl(sNum, format) {
+    const pad = String(Math.floor(sNum)).padStart(3, '0');
+    const fmt = format ? normalizeSurahAudioFormat(format) : getPreferredSurahAudioFormat();
+    return fmt === 'mp3'
+      ? `${SURAH_AUDIO_MP3_BASE}/${pad}.mp3`
+      : `${SURAH_AUDIO_OPUS_BASE}/${pad}.opus`;
+  }
+
+  function getSurahAudioCandidateUrls(sNum, preferredFormat) {
+    const num = Math.floor(Number(sNum));
+    if (!Number.isInteger(num) || num < 1 || num > 114) return [];
+    const pref = preferredFormat ? normalizeSurahAudioFormat(preferredFormat) : getPreferredSurahAudioFormat();
+    const opusUrl = getSurahAudioUrl(num, 'opus');
+    const mp3Url = getSurahAudioUrl(num, 'mp3');
+    return pref === 'opus' ? [opusUrl, mp3Url] : [mp3Url, opusUrl];
+  }
+
+  function pickOfflineSurahPlaybackUrl(opts) {
+    const sNum = Math.floor(Number(opts && opts.sNum));
+    const preferOpus = !opts || opts.preferOpus !== false;
+    const cachedFormats = (opts && opts.cachedFormats) || {};
+    const opusUrl = getSurahAudioUrl(sNum, 'opus');
+    const mp3Url = getSurahAudioUrl(sNum, 'mp3');
+
+    if (cachedFormats.opus && preferOpus) {
+      return { url: opusUrl, fallbackUrl: mp3Url, cachedFormat: 'opus', isOfflineCached: true };
+    }
+    if (cachedFormats.mp3) {
+      return { url: mp3Url, fallbackUrl: preferOpus ? opusUrl : null, cachedFormat: 'mp3', isOfflineCached: true };
+    }
+    if (cachedFormats.opus) {
+      return { url: opusUrl, fallbackUrl: mp3Url, cachedFormat: 'opus', isOfflineCached: true };
+    }
+
+    const segAudioUrl = opts && typeof opts.segAudioUrl === 'string' ? opts.segAudioUrl : '';
+    const isTarteelSegUrl = segAudioUrl.includes('audio-cdn.tarteel.ai');
+    if (preferOpus) {
+      const primary = isTarteelSegUrl || !segAudioUrl ? opusUrl : segAudioUrl;
+      return { url: primary, fallbackUrl: mp3Url, cachedFormat: null, isOfflineCached: false };
+    }
+    return {
+      url: isTarteelSegUrl || !segAudioUrl ? mp3Url : segAudioUrl,
+      fallbackUrl: null,
+      cachedFormat: null,
+      isOfflineCached: false
+    };
+  }
+
   function parseAudioManifest(raw) {
     const base = createEmptyAudioManifest();
     if (!raw || typeof raw !== 'object') return base;
@@ -58,9 +135,11 @@
         if (val && typeof val === 'object') {
           const bytes = Number(val.bytes);
           const savedAt = Number(val.savedAt) || 0;
+          const format = val.format === 'opus' || val.format === 'mp3' ? val.format : undefined;
           base.surahAudio[sNum] = {
             bytes: Number.isFinite(bytes) && bytes > 0 ? Math.round(bytes) : 0,
-            savedAt: Number.isFinite(savedAt) ? savedAt : 0
+            savedAt: Number.isFinite(savedAt) ? savedAt : 0,
+            ...(format ? { format } : {})
           };
         }
       });
@@ -94,11 +173,19 @@
     return base;
   }
 
-  function estimateSurahFallbackBytes(meta) {
-    if (meta && typeof meta.total_words === 'number' && meta.total_words > 0) {
-      return Math.max(350000, Math.round(meta.total_words * 15500));
+  function estimateSurahFallbackBytes(meta, format, durationSec) {
+    const fmt = format ? normalizeSurahAudioFormat(format) : getPreferredSurahAudioFormat();
+    const dur = Number(durationSec);
+    if (Number.isFinite(dur) && dur > 0) {
+      return Math.max(80000, Math.round(dur * (fmt === 'opus' ? 9450 : 16000)));
     }
-    return DEFAULT_SURAH_AUDIO_FALLBACK_BYTES;
+    if (meta && typeof meta.total_words === 'number' && meta.total_words > 0) {
+      return Math.max(
+        fmt === 'opus' ? 110000 : 180000,
+        Math.round(meta.total_words * (fmt === 'opus' ? 12500 : 21000))
+      );
+    }
+    return fmt === 'opus' ? 1450000 : 2400000;
   }
 
   function formatAudioBytesBn(bytes, compact) {
@@ -124,16 +211,17 @@
   function parseCacheAudioUrl(url) {
     if (!url) return null;
     if (url.includes('audio-cdn.tarteel.ai')) {
-      const m = url.match(/\/(\d{3})\.mp3/);
+      const m = url.match(/\/(\d{3})\.(opus|mp3)(?:$|\?)/i);
       if (m) {
         const s = parseInt(m[1], 10);
-        if (s >= 1 && s <= 114) return { type: 'ayah', surah: s };
+        const format = m[2].toLowerCase() === 'opus' ? 'opus' : 'mp3';
+        if (s >= 1 && s <= 114) return { type: 'ayah', surah: s, format };
       }
     } else if (url.includes('audio.qurancdn.com/wbw') || url.includes('/wbw/')) {
-      const m = url.match(/\/(\d{3})_(\d{3})_(\d{3})\.mp3/);
+      const m = url.match(/\/(\d{3})_(\d{3})_(\d{3})\.(?:mp3|opus)(?:$|\?)/i);
       if (m) {
         const s = parseInt(m[1], 10);
-        if (s >= 1 && s <= 114) return { type: 'word', surah: s };
+        if (s >= 1 && s <= 114) return { type: 'word', surah: s, format: 'mp3' };
       }
     }
     return null;
@@ -372,17 +460,23 @@
       if (!Number.isInteger(sNum) || sNum < 1 || sNum > 114 || !v) return;
       const prev = manifest.surahAudio[sNum];
       const measuredBytes = scan.surahBytes && scan.surahBytes[sNum];
+      const scannedFormat = scan.surahFormats && scan.surahFormats[sNum];
+      const format = scannedFormat === 'opus' || scannedFormat === 'mp3'
+        ? scannedFormat
+        : (prev && prev.format ? prev.format : 'opus');
+      const durationSec = scan.surahDurations && scan.surahDurations[sNum];
       const bytes =
         measuredBytes && measuredBytes > 0
           ? Math.round(measuredBytes)
-          : prev && prev.bytes > 0
+          : prev && prev.bytes > 0 && (!scannedFormat || !prev.format || prev.format === scannedFormat)
             ? prev.bytes
-            : estimateSurahFallbackBytes(metaBySurah.get(sNum));
+            : estimateSurahFallbackBytes(metaBySurah.get(sNum), format, durationSec);
       nextSurahAudio[sNum] = {
         bytes,
-        savedAt: prev ? prev.savedAt : ts
+        savedAt: prev ? prev.savedAt : ts,
+        format
       };
-      if (!prev || prev.bytes !== bytes) changed = true;
+      if (!prev || prev.bytes !== bytes || prev.format !== format) changed = true;
     });
 
     Object.keys(manifest.surahAudio).forEach((prevKey) => {
@@ -526,10 +620,6 @@
     const s = metaBySurah.get(sNum);
     if (!s) return `সূরা ${toBn(sNum)}`;
     return s.name_bn_script || s.name_bn || s.name_transliteration || `সূরা ${toBn(sNum)}`;
-  }
-
-  function getSurahAudioUrl(sNum) {
-    return `${SURAH_AUDIO_BASE}/${String(sNum).padStart(3, '0')}.mp3`;
   }
 
   async function getWordUrlsForSurah(sNum) {
@@ -716,10 +806,79 @@
   }
 
   // ============================================================
-  // NETWORK FETCH & CACHE WRITE (WITH ABORT SIGNAL)
+  // NETWORK FETCH & CACHE WRITE (WITH ABORT SIGNAL & CLEANUP)
   // ============================================================
+  function notifyAudioCacheInvalidated(urls) {
+    const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
+    if (global.QuranDB && typeof global.QuranDB.invalidateAudioCacheSizeMemo === 'function') {
+      if (list.length > 0) {
+        for (let i = 0; i < list.length; i++) {
+          global.QuranDB.invalidateAudioCacheSizeMemo(list[i]);
+        }
+      } else {
+        global.QuranDB.invalidateAudioCacheSizeMemo();
+      }
+    }
+    if (global.QuranApp && typeof global.QuranApp.invalidateAudioBlobCache === 'function') {
+      global.QuranApp.invalidateAudioBlobCache(list.length > 0 ? list : null);
+    }
+  }
+
+  async function deleteSurahCacheEntries(cache, sNum, type, keepFormatOnly) {
+    const deletedUrls = [];
+    if (!cache) return deletedUrls;
+    if (type === 'ayah') {
+      const candidates = getSurahAudioCandidateUrls(sNum, 'opus');
+      for (let i = 0; i < candidates.length; i++) {
+        const candUrl = candidates[i];
+        const parsed = parseCacheAudioUrl(candUrl);
+        if (keepFormatOnly && parsed && parsed.format === keepFormatOnly) continue;
+        try {
+          const removed = await cache.delete(candUrl);
+          if (removed) deletedUrls.push(candUrl);
+        } catch (e) {}
+      }
+      try {
+        const keys = await cache.keys();
+        for (let i = 0; i < keys.length; i++) {
+          const req = keys[i];
+          const parsed = parseCacheAudioUrl(req.url);
+          if (!parsed || parsed.type !== 'ayah' || parsed.surah !== sNum) continue;
+          if (keepFormatOnly && parsed.format === keepFormatOnly) continue;
+          await cache.delete(req);
+          deletedUrls.push(req.url);
+        }
+      } catch (e) {}
+    } else {
+      const sPad = String(sNum).padStart(3, '0');
+      const pattern = new RegExp(`/${sPad}_\\d{3}_\\d{3}\\.(?:mp3|opus)(?:$|\\?)`, 'i');
+      try {
+        const keys = await cache.keys();
+        const targets = keys.filter((req) => pattern.test(req.url));
+        const BATCH = 32;
+        for (let i = 0; i < targets.length; i += BATCH) {
+          const slice = targets.slice(i, i + BATCH);
+          await Promise.all(slice.map((req) => cache.delete(req)));
+        }
+        for (let i = 0; i < targets.length; i++) {
+          deletedUrls.push(targets[i].url);
+        }
+      } catch (e) {}
+    }
+    return Array.from(new Set(deletedUrls));
+  }
+
   async function downloadSurahRecitationFile(cache, sNum, signal, onByteProgress) {
-    const url = getSurahAudioUrl(sNum);
+    const preferredFormat = getPreferredSurahAudioFormat();
+    const url = getSurahAudioUrl(sNum, preferredFormat);
+    const defaultMime = preferredFormat === 'opus' ? 'audio/opus' : 'audio/mpeg';
+
+    // Prefetch segments JSON in parallel (provides duration for accurate opaque byte estimates)
+    const segPromise =
+      global.QuranDB && typeof global.QuranDB.getSurahSegments === 'function'
+        ? global.QuranDB.getSurahSegments(sNum).catch(() => null)
+        : Promise.resolve(null);
+
     const existing = await cache.match(url).catch(() => null);
     if (existing) {
       let existingBytes = 0;
@@ -732,124 +891,149 @@
           } catch (e) {}
         }
       }
-      const bytes = existingBytes > 0 ? existingBytes : estimateSurahFallbackBytes(metaBySurah.get(sNum));
-      return { ok: true, bytes, alreadyCached: true };
+      // Purge any leftover legacy format (e.g. old .mp3) for this Surah
+      const cleaned = await deleteSurahCacheEntries(cache, sNum, 'ayah', preferredFormat);
+      if (cleaned.length > 0) notifyAudioCacheInvalidated(cleaned);
+      const segData = await segPromise;
+      const bytes =
+        existingBytes > 0
+          ? existingBytes
+          : estimateSurahFallbackBytes(metaBySurah.get(sNum), preferredFormat, segData && segData.duration);
+      return { ok: true, bytes, format: preferredFormat, alreadyCached: true };
     }
 
-    // Also prefetch segments JSON in parallel (non-blocking)
-    if (global.QuranDB && typeof global.QuranDB.getSurahSegments === 'function') {
-      global.QuranDB.getSurahSegments(sNum).catch(() => {});
-    }
+    const urlsToTry = getSurahAudioCandidateUrls(sNum, preferredFormat);
 
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
-      const attemptController = new AbortController();
-      const onParentAbort = () => attemptController.abort();
-      signal.addEventListener('abort', onParentAbort, { once: true });
-      let stallTimer = setTimeout(() => attemptController.abort(), 90000);
+    for (let uIdx = 0; uIdx < urlsToTry.length; uIdx++) {
+      const targetUrl = urlsToTry[uIdx];
+      const targetParsed = parseCacheAudioUrl(targetUrl);
+      const targetFormat = targetParsed ? targetParsed.format : preferredFormat;
+      const targetMime = targetFormat === 'opus' ? 'audio/opus' : 'audio/mpeg';
+      const skipCorsPreflight = targetUrl.includes('audio-cdn.tarteel.ai');
 
-      try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
+        const attemptController = new AbortController();
+        const onParentAbort = () => attemptController.abort();
+        signal.addEventListener('abort', onParentAbort, { once: true });
+        let stallTimer = setTimeout(() => attemptController.abort(), 90000);
+
         try {
-          const res = await fetch(url, { mode: 'cors', signal: attemptController.signal });
-          if (res && res.ok && res.body && typeof res.body.getReader === 'function') {
-            const totalBytes = parseInt(res.headers.get('content-length') || '0', 10) || 0;
-            const reader = res.body.getReader();
-            const chunks = [];
-            let receivedBytes = 0;
-            let lastEmit = 0;
+          let corsSucceeded = false;
+          if (!skipCorsPreflight) {
+            try {
+              const res = await fetch(targetUrl, { mode: 'cors', signal: attemptController.signal });
+              if (res && res.ok && res.body && typeof res.body.getReader === 'function') {
+                const totalBytes = parseInt(res.headers.get('content-length') || '0', 10) || 0;
+                const reader = res.body.getReader();
+                const chunks = [];
+                let receivedBytes = 0;
+                let lastEmit = 0;
 
-            while (true) {
+                while (true) {
+                  if (signal.aborted) {
+                    try { await reader.cancel(); } catch (e) {}
+                    clearTimeout(stallTimer);
+                    signal.removeEventListener('abort', onParentAbort);
+                    return { ok: false, aborted: true, bytes: 0 };
+                  }
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  if (value && value.byteLength) {
+                    chunks.push(value);
+                    receivedBytes += value.byteLength;
+                    clearTimeout(stallTimer);
+                    stallTimer = setTimeout(() => attemptController.abort(), 30000);
+
+                    const now = Date.now();
+                    const pct = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100)) : 0;
+                    if (onByteProgress && now - lastEmit >= 110) {
+                      lastEmit = now;
+                      onByteProgress({ receivedBytes, totalBytes, percent: pct });
+                    }
+                  }
+                }
+
+                clearTimeout(stallTimer);
+                signal.removeEventListener('abort', onParentAbort);
+                if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
+
+                const blob = new Blob(chunks, { type: res.headers.get('content-type') || targetMime });
+                const cachedRes = new Response(blob, {
+                  status: 200,
+                  statusText: 'OK',
+                  headers: {
+                    'Content-Type': res.headers.get('content-type') || targetMime,
+                    'Content-Length': String(blob.size)
+                  }
+                });
+                await cache.put(targetUrl, cachedRes);
+                const removedOld = await deleteSurahCacheEntries(cache, sNum, 'ayah', targetFormat);
+                notifyAudioCacheInvalidated([targetUrl].concat(removedOld));
+                if (onByteProgress) {
+                  onByteProgress({ receivedBytes: blob.size, totalBytes: blob.size, percent: 100 });
+                }
+                return { ok: true, bytes: blob.size, format: targetFormat };
+              } else if (res && res.ok) {
+                clearTimeout(stallTimer);
+                const blob = await res.blob();
+                if (signal.aborted) {
+                  signal.removeEventListener('abort', onParentAbort);
+                  return { ok: false, aborted: true, bytes: 0 };
+                }
+                const cachedRes = new Response(blob, {
+                  status: 200,
+                  statusText: 'OK',
+                  headers: {
+                    'Content-Type': res.headers.get('content-type') || targetMime,
+                    'Content-Length': String(blob.size)
+                  }
+                });
+                await cache.put(targetUrl, cachedRes);
+                const removedOld = await deleteSurahCacheEntries(cache, sNum, 'ayah', targetFormat);
+                notifyAudioCacheInvalidated([targetUrl].concat(removedOld));
+                signal.removeEventListener('abort', onParentAbort);
+                return { ok: true, bytes: blob.size, format: targetFormat };
+              }
+              corsSucceeded = true;
+            } catch (corsErr) {
               if (signal.aborted) {
-                try { await reader.cancel(); } catch (e) {}
                 clearTimeout(stallTimer);
                 signal.removeEventListener('abort', onParentAbort);
                 return { ok: false, aborted: true, bytes: 0 };
               }
-              const { done, value } = await reader.read();
-              if (done) break;
-              if (value && value.byteLength) {
-                chunks.push(value);
-                receivedBytes += value.byteLength;
-                clearTimeout(stallTimer);
-                stallTimer = setTimeout(() => attemptController.abort(), 30000);
-
-                const now = Date.now();
-                const pct = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100)) : 0;
-                if (onByteProgress && now - lastEmit >= 110) {
-                  lastEmit = now;
-                  onByteProgress({ receivedBytes, totalBytes, percent: pct });
-                }
-              }
             }
+          }
 
+          if (!corsSucceeded) {
+            const fallbackRes = await fetch(targetUrl, { mode: 'no-cors', signal: attemptController.signal });
             clearTimeout(stallTimer);
             signal.removeEventListener('abort', onParentAbort);
             if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
+            if (fallbackRes && (fallbackRes.ok || fallbackRes.type === 'opaque')) {
+              await cache.put(targetUrl, fallbackRes.clone());
+              const removedOld = await deleteSurahCacheEntries(cache, sNum, 'ayah', targetFormat);
+              notifyAudioCacheInvalidated([targetUrl].concat(removedOld));
+              const segData = await segPromise;
+              const estBytes = estimateSurahFallbackBytes(metaBySurah.get(sNum), targetFormat, segData && segData.duration);
+              if (onByteProgress) {
+                onByteProgress({ receivedBytes: estBytes, totalBytes: estBytes, percent: 100 });
+              }
+              return { ok: true, bytes: estBytes, format: targetFormat };
+            }
+          }
 
-            const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'audio/mpeg' });
-            const cachedRes = new Response(blob, {
-              status: 200,
-              statusText: 'OK',
-              headers: {
-                'Content-Type': res.headers.get('content-type') || 'audio/mpeg',
-                'Content-Length': String(blob.size)
-              }
-            });
-            await cache.put(url, cachedRes);
-            if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-              global.QuranDB.invalidateAudioCacheSizeMemo(url);
-            }
-            if (onByteProgress) {
-              onByteProgress({ receivedBytes: blob.size, totalBytes: blob.size, percent: 100 });
-            }
-            return { ok: true, bytes: blob.size };
-          } else if (res && res.ok) {
-            clearTimeout(stallTimer);
-            const blob = await res.blob();
-            if (signal.aborted) {
-              signal.removeEventListener('abort', onParentAbort);
-              return { ok: false, aborted: true, bytes: 0 };
-            }
-            const cachedRes = new Response(blob, {
-              status: 200,
-              statusText: 'OK',
-              headers: {
-                'Content-Type': res.headers.get('content-type') || 'audio/mpeg',
-                'Content-Length': String(blob.size)
-              }
-            });
-            await cache.put(url, cachedRes);
-            if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-              global.QuranDB.invalidateAudioCacheSizeMemo(url);
-            }
-            signal.removeEventListener('abort', onParentAbort);
-            return { ok: true, bytes: blob.size };
-          }
-        } catch (corsErr) {
-          if (signal.aborted) {
-            clearTimeout(stallTimer);
-            signal.removeEventListener('abort', onParentAbort);
-            return { ok: false, aborted: true, bytes: 0 };
-          }
-          // Fallback to no-cors opaque response if CORS blocked
-          const fallbackRes = await fetch(url, { mode: 'no-cors', signal: attemptController.signal });
+          clearTimeout(stallTimer);
+          signal.removeEventListener('abort', onParentAbort);
+          if (attempt === 2) break;
+          await new Promise((r) => setTimeout(r, 200));
+        } catch (err) {
           clearTimeout(stallTimer);
           signal.removeEventListener('abort', onParentAbort);
           if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
-          if (fallbackRes && (fallbackRes.ok || fallbackRes.type === 'opaque')) {
-            await cache.put(url, fallbackRes.clone());
-            if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-              global.QuranDB.invalidateAudioCacheSizeMemo(url);
-            }
-            return { ok: true, bytes: estimateSurahFallbackBytes(metaBySurah.get(sNum)) };
-          }
+          if (attempt === 2) break;
+          await new Promise((r) => setTimeout(r, 250));
         }
-      } catch (err) {
-        clearTimeout(stallTimer);
-        signal.removeEventListener('abort', onParentAbort);
-        if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
-        if (attempt === 2) return { ok: false, aborted: false, bytes: 0 };
-        await new Promise((r) => setTimeout(r, 250));
       }
     }
     return { ok: false, aborted: false, bytes: 0 };
@@ -1051,8 +1235,9 @@
         const wasStopped = state.stopped || controller.signal.aborted;
         if (res.ok && !wasStopped) {
           manifest.surahAudio[task.surah] = {
-            bytes: res.bytes || estimateSurahFallbackBytes(surahMeta),
-            savedAt: Date.now()
+            bytes: res.bytes || estimateSurahFallbackBytes(surahMeta, res.format),
+            savedAt: Date.now(),
+            format: res.format || getPreferredSurahAudioFormat()
           };
           saveManifestToStorage(true);
           completedOk = true;
@@ -1393,32 +1578,19 @@
     }
     queue = queue.filter((t) => t.id !== taskId);
 
-    // Delete actual CacheStorage entries
+    // Delete ALL matching CacheStorage entries (current .opus + legacy .mp3 + blob URL cache)
     if ('caches' in global) {
       try {
         const cache = await caches.open(AUDIO_CACHE);
-        if (type === 'ayah') {
-          const url = getSurahAudioUrl(sNum);
-          await cache.delete(url);
-          if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-            global.QuranDB.invalidateAudioCacheSizeMemo(url);
-          }
-        } else {
-          const sPad = String(sNum).padStart(3, '0');
-          const pattern = new RegExp(`/${sPad}_\\d{3}_\\d{3}\\.mp3`);
-          const keys = await cache.keys();
-          const targets = keys.filter((req) => pattern.test(req.url));
-          const BATCH = 32;
-          for (let i = 0; i < targets.length; i += BATCH) {
-            await Promise.all(targets.slice(i, i + BATCH).map((req) => cache.delete(req)));
-          }
-          if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-            global.QuranDB.invalidateAudioCacheSizeMemo();
-          }
-        }
+        const deletedUrls = await deleteSurahCacheEntries(cache, sNum, type);
+        notifyAudioCacheInvalidated(
+          type === 'ayah' ? getSurahAudioCandidateUrls(sNum, 'opus').concat(deletedUrls) : deletedUrls
+        );
       } catch (e) {
         console.warn('[AudioDownloadManager] Delete cache warning:', e);
       }
+    } else {
+      notifyAudioCacheInvalidated(type === 'ayah' ? getSurahAudioCandidateUrls(sNum, 'opus') : []);
     }
 
     if (type === 'ayah') {
@@ -1483,12 +1655,12 @@
         for (let i = 0; i < targets.length; i += BATCH) {
           await Promise.all(targets.slice(i, i + BATCH).map((req) => cache.delete(req)));
         }
-        if (global.QuranDB && global.QuranDB.invalidateAudioCacheSizeMemo) {
-          global.QuranDB.invalidateAudioCacheSizeMemo();
-        }
+        notifyAudioCacheInvalidated(targets.map((req) => req.url));
       } catch (e) {
         console.warn('[AudioDownloadManager] Bulk delete warning:', e);
       }
+    } else {
+      notifyAudioCacheInvalidated([]);
     }
 
     if (type === 'ayah') {
@@ -1528,7 +1700,10 @@
       const keys = await cache.keys();
 
       const surahCounts = {};
+      const surahFormats = {};
+      const surahEntriesByNum = {};
       const surahReqsToMeasure = [];
+      const redundantLegacyReqs = [];
       const wordCounts = {};
 
       for (let i = 0; i < keys.length; i++) {
@@ -1537,15 +1712,36 @@
         if (!parsed) continue;
         if (parsed.type === 'ayah') {
           surahCounts[parsed.surah] = 1;
-          if (!manifest.surahAudio[parsed.surah] || !manifest.surahAudio[parsed.surah].bytes) {
-            surahReqsToMeasure.push({ surah: parsed.surah, req });
-          }
+          if (!surahEntriesByNum[parsed.surah]) surahEntriesByNum[parsed.surah] = [];
+          surahEntriesByNum[parsed.surah].push({ req, format: parsed.format || 'mp3' });
         } else {
           wordCounts[parsed.surah] = (wordCounts[parsed.surah] || 0) + 1;
         }
       }
 
-      // Measure exact Content-Length for any unindexed Surah MP3s (fast: at most 114 files)
+      Object.entries(surahEntriesByNum).forEach(([k, entries]) => {
+        const sNum = parseInt(k, 10);
+        const opusEntry = entries.find((e) => e.format === 'opus');
+        const chosen = opusEntry || entries[0];
+        surahFormats[sNum] = chosen.format;
+        if (opusEntry && entries.length > 1) {
+          for (let j = 0; j < entries.length; j++) {
+            if (entries[j] !== opusEntry) redundantLegacyReqs.push(entries[j].req);
+          }
+        }
+        const prev = manifest.surahAudio[sNum];
+        if (!prev || !prev.bytes || prev.format !== chosen.format) {
+          surahReqsToMeasure.push({ surah: sNum, req: chosen.req, format: chosen.format });
+        }
+      });
+
+      // Automatically clean up superseded legacy .mp3 copies when .opus is already cached for a Surah
+      if (redundantLegacyReqs.length > 0) {
+        await Promise.all(redundantLegacyReqs.map((r) => cache.delete(r).catch(() => false)));
+        notifyAudioCacheInvalidated(redundantLegacyReqs.map((r) => r.url));
+      }
+
+      // Measure exact Content-Length for any unindexed/updated Surah files (fast: at most 114 files)
       const surahBytes = {};
       if (surahReqsToMeasure.length > 0) {
         const BATCH = 16;
@@ -1571,7 +1767,7 @@
 
       const { manifest: nextManifest, changed } = reconcileManifestWithCacheScan(
         manifest,
-        { surahCounts, surahBytes, wordCounts },
+        { surahCounts, surahFormats, surahBytes, wordCounts },
         surahsMeta,
         Date.now()
       );
@@ -2064,7 +2260,16 @@
     MAX_PARALLEL_SURAH_DOWNLOADS,
     MAX_PARALLEL_WORD_SURAH_TASKS,
     WORD_AUDIO_CONCURRENCY,
+    SURAH_AUDIO_MP3_BASE,
+    SURAH_AUDIO_OPUS_BASE,
     createSharedWordDownloadPool,
+    supportsOpusAudio,
+    normalizeSurahAudioFormat,
+    getPreferredSurahAudioFormat,
+    getSurahAudioUrl,
+    getSurahAudioCandidateUrls,
+    pickOfflineSurahPlaybackUrl,
+    estimateSurahFallbackBytes,
     makeTaskId,
     getParallelTaskLimit,
     canStartTaskType,

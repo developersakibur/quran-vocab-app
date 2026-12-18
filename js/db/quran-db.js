@@ -2133,19 +2133,21 @@
       return 16 * 1024;
     }
     if (url.includes('audio-cdn.tarteel.ai')) {
-      const m = url.match(/\/(\d{3})\.mp3/);
+      const m = url.match(/\/(\d{3})\.(opus|mp3)(?:$|\?)/i);
       if (m) {
         const sNum = parseInt(m[1], 10);
+        const isOpus = m[2].toLowerCase() === 'opus';
         const seg = surahSegmentsMemoryCache.get(sNum);
         if (seg && typeof seg.duration === 'number' && seg.duration > 0) {
-          return Math.round(seg.duration * 16000);
+          return Math.round(seg.duration * (isOpus ? 9450 : 16000));
         }
         const sMeta = metaBySurah ? metaBySurah.get(sNum) : null;
         if (sMeta && typeof sMeta.total_words === 'number' && sMeta.total_words > 0) {
-          return Math.max(400000, Math.round(sMeta.total_words * 16000));
+          return Math.max(isOpus ? 110000 : 180000, Math.round(sMeta.total_words * (isOpus ? 12500 : 21000)));
         }
+        return isOpus ? 1450000 : 2400000;
       }
-      return 3500000;
+      return 2400000;
     }
     return 32 * 1024;
   }

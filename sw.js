@@ -8,7 +8,7 @@
    - Bypasses non-GET and cross-origin APIs (e.g., Supabase sync).
    ============================================================ */
 
-const APP_SHELL_CACHE = 'quran-app-shell-v62';
+const APP_SHELL_CACHE = 'quran-app-shell-v66';
 const AUDIO_CACHE = 'quran-audio-v1';
 const SOUND_CACHE = 'quran-sound-effects-v1';
 
@@ -50,6 +50,7 @@ const CORE_SHELL_FILES = [
   './js/bookmark-folders.js',
   './js/quran-study-features.js',
   './js/reading-layout.js',
+  './js/quran-editions.js',
   './js/app.js',
   './data/topics-index.json'
 ];
@@ -161,7 +162,7 @@ self.addEventListener('activate', (event) => {
 });
 
 function isAudioRequest(url) {
-  return url.includes('audio.qurancdn.com') || url.includes('audio-cdn.tarteel.ai') || /\.mp3(\?.*)?$/i.test(url);
+  return url.includes('audio.qurancdn.com') || url.includes('audio-cdn.tarteel.ai') || /\.(?:mp3|opus)(\?.*)?$/i.test(url);
 }
 
 function isSoundEffectRequest(url) {
@@ -226,8 +227,8 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         try {
           const response = await fetch(req);
-          if (response && (response.ok || response.type === 'opaque')) {
-            cache.put(url, response.clone());
+          if (response && (response.status === 200 || response.type === 'opaque')) {
+            cache.put(url, response.clone()).catch(() => {});
           }
           return response;
         } catch (e) {
