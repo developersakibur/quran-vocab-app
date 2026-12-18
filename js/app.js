@@ -1808,7 +1808,11 @@
     bookmarkAddFolderOpen: false,
     bookmarkOpenDrawerWordId: null,
     activeSurahEnsureRendered: null,
-    activeSurahTotalAyahs: 0
+    activeSurahTotalAyahs: 0,
+    selectedTafsirSurah: 1,
+    selectedTafsirAyah: 1,
+    tafsirPrevAyah: null,
+    tafsirNextAyah: null
   };
 
   // ============================================================
@@ -1829,6 +1833,9 @@
       }
     } else if (viewName === 'word' && params.wordId) {
       state.selectedWordKey = params.wordId;
+    } else if (viewName === 'tafsir' && params.surah) {
+      state.selectedTafsirSurah = Math.max(1, Math.min(114, parseInt(params.surah, 10) || 1));
+      state.selectedTafsirAyah = Math.max(1, parseInt(params.ayah, 10) || 1);
     } else if (viewName === 'practice') {
       state.practiceSurah = params.surah ? parseInt(params.surah, 10) : null;
       state.practiceAyah = params.ayah ? parseInt(params.ayah, 10) : null;
@@ -1848,6 +1855,7 @@
     let hash = '';
     if (viewName === 'ayahs') hash = state.scrollToAyah ? `#surah=${state.selectedSurah}:${state.scrollToAyah}` : `#surah=${state.selectedSurah}`;
     else if (viewName === 'word') hash = `#word=${state.selectedWordKey}`;
+    else if (viewName === 'tafsir') hash = `#tafsir=${state.selectedTafsirSurah}:${state.selectedTafsirAyah}`;
     else if (viewName === 'practice') {
       const qp = [];
       if (state.practiceSurah) qp.push(`surah=${state.practiceSurah}`);
@@ -1941,6 +1949,12 @@
     } else if (hash.startsWith('#word=')) {
       const wordId = hash.replace('#word=', '');
       navigateTo('word', { wordId }, pushState);
+    } else if (hash.startsWith('#tafsir=')) {
+      const rawTafsir = hash.replace('#tafsir=', '');
+      const parts = rawTafsir.split(':');
+      const surah = parseInt(parts[0], 10) || 1;
+      const ayah = parseInt(parts[1], 10) || 1;
+      navigateTo('tafsir', { surah, ayah }, pushState);
     } else if (hash.startsWith('#surah=')) {
       const rawSurah = hash.replace('#surah=', '');
       const parts = rawSurah.split(':');
@@ -2007,7 +2021,7 @@
     // Update bottom nav tabs (4 tabs: শিখুন, অনুশীলন, শেখা শব্দ, একাউন্ট)
     document.querySelectorAll('.bottom-tab').forEach((tab) => {
       const target = tab.dataset.tab;
-      if (target === 'learn' && (state.currentView === 'surahs' || state.currentView === 'ayahs' || state.currentView === 'word')) {
+      if (target === 'learn' && (state.currentView === 'surahs' || state.currentView === 'ayahs' || state.currentView === 'word' || state.currentView === 'tafsir')) {
         tab.classList.add('active');
       } else if (target === 'practice' && state.currentView === 'practice') {
         tab.classList.add('active');
@@ -2023,7 +2037,7 @@
     // Sync left sidebar active menu item
     document.querySelectorAll('.sidebar-menu-item[data-nav]').forEach((item) => {
       const nav = item.dataset.nav;
-      if (nav === 'surahs' && (state.currentView === 'surahs' || state.currentView === 'ayahs' || state.currentView === 'word')) {
+      if (nav === 'surahs' && (state.currentView === 'surahs' || state.currentView === 'ayahs' || state.currentView === 'word' || state.currentView === 'tafsir')) {
         item.classList.add('active');
       } else if (nav === state.currentView) {
         item.classList.add('active');
@@ -2068,9 +2082,6 @@
     if (state.currentView !== 'word' && window.WordShareCard && typeof window.WordShareCard.close === 'function') {
       window.WordShareCard.close();
     }
-    if (window.AyahShareCard && typeof window.AyahShareCard.close === 'function') {
-      window.AyahShareCard.close();
-    }
 
     switch (state.currentView) {
       case 'surahs':
@@ -2093,6 +2104,12 @@
         if (bookmarkBtn) bookmarkBtn.style.display = 'grid';
         document.getElementById('view-word').classList.add('active');
         renderWordDetailView(state.selectedWordKey);
+        break;
+
+      case 'tafsir':
+        if (backBtn) backBtn.style.display = 'grid';
+        document.getElementById('view-tafsir').classList.add('active');
+        renderTafsirPageView(state.selectedTafsirSurah, state.selectedTafsirAyah);
         break;
 
       case 'practice':
@@ -2775,7 +2792,7 @@
         card.dataset.ayahNum = String(ayah.ayah);
         card.dataset.builtInTrans = ayah.translation_bn || '';
 
-        // Header: Ayah badge, Share Card, Quiz, and Audio Play
+        // Header: Ayah badge, Tafsir, Quiz, and Audio Play
         const header = document.createElement('div');
         header.className = 'ayah-meta-header';
         header.innerHTML = `
@@ -2783,8 +2800,9 @@
             <span class="icon">${Icons.book}</span> আয়াত ${toBnNumber(ayah.surah)}:${toBnNumber(ayah.ayah)}
           </div>
           <div class="ayah-actions">
-            <button type="button" class="ayah-icon-btn ayah-share-btn" aria-label="আয়াত শেয়ার কার্ড" title="আয়াত শেয়ার কার্ড তৈরি করুন">
-              <span class="icon">${Icons.share || ''}</span>
+            <button type="button" class="ayah-tafsir-btn" aria-label="আয়াত ${toBnNumber(ayah.surah)}:${toBnNumber(ayah.ayah)}-এর তাফসীর পড়ুন" title="এই আয়াতের তাফসীর পড়ুন">
+              <span class="icon">${Icons.book}</span>
+              <span>তাফসীর</span>
             </button>
             <button type="button" class="ayah-quiz-btn" aria-label="এই আয়াতের শব্দ কুইজ" title="এই আয়াতের শব্দ কুইজ">
               <span class="icon">${Icons.target}</span> কুইজ
@@ -2795,19 +2813,11 @@
           </div>
         `;
 
-        const ayahSharePayload = {
-          surah: ayah.surah,
-          ayah: ayah.ayah,
-          surahNameBn: surahNameBnDisplay,
-          arabic: ayah.arabic,
-          translationBn: ayah.translation_bn
-        };
-
-        const shareBtn = header.querySelector('.ayah-share-btn');
-        if (shareBtn && window.AyahShareCard) {
-          shareBtn.onclick = (e) => {
+        const tafsirBtn = header.querySelector('.ayah-tafsir-btn');
+        if (tafsirBtn) {
+          tafsirBtn.onclick = (e) => {
             e.stopPropagation();
-            window.AyahShareCard.open(ayahSharePayload);
+            navigateTo('tafsir', { surah: ayah.surah, ayah: ayah.ayah });
           };
         }
 
@@ -8833,6 +8843,40 @@
     });
   }
 
+  async function renderTafsirPageView(surahNum, ayahNum) {
+    const container = document.getElementById('tafsir-page-container');
+    if (!container || !window.TafsirReader) return;
+    const adj = await window.TafsirReader.render(container, {
+      surah: surahNum,
+      ayah: ayahNum,
+      onNavigateAyah: (targetSurah, targetAyah) => {
+        if (!audioPlayer.paused) {
+          audioPlayer.pause();
+        }
+        state.selectedTafsirSurah = targetSurah;
+        state.selectedTafsirAyah = targetAyah;
+        window.history.replaceState(
+          { view: 'tafsir', params: { surah: targetSurah, ayah: targetAyah } },
+          '',
+          `#tafsir=${targetSurah}:${targetAyah}`
+        );
+        renderTafsirPageView(targetSurah, targetAyah);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+      onPlayAyahAudio: (s, a) => {
+        const playBtn = document.getElementById('tafsir-play-ayah-btn');
+        playAyahAudio(s, a, playBtn);
+      },
+      onOpenManager: () => {
+        if (window.QuranEditions && typeof window.QuranEditions.openTafsirManagerModal === 'function') {
+          window.QuranEditions.openTafsirManagerModal();
+        }
+      }
+    });
+    state.tafsirPrevAyah = (adj && adj.prev) || null;
+    state.tafsirNextAyah = (adj && adj.next) || null;
+  }
+
   async function renderTopicsPageView() {
     const container = document.getElementById('topics-view-container');
     if (!container || !window.TopicsView) return;
@@ -8841,6 +8885,7 @@
       onSelectTopic: (topicId) => navigateTo('topics', { topicId }),
       onBackToTopics: () => navigateTo('topics', { topicId: null }),
       onOpenSurahAyah: (surah, ayah) => navigateTo('ayahs', { surah, scrollToAyah: ayah }),
+      onOpenTafsir: (surah, ayah) => navigateTo('tafsir', { surah, ayah }),
       onOpenWord: (wordKey) => navigateTo('word', { wordId: wordKey }),
       onPlayWordAudio: (wordKey, btn) => playWordAudio(wordKey, btn)
     });
@@ -8859,6 +8904,9 @@
           // Go back to Ayah view with current word highlighted
           const [s] = (state.selectedWordKey || '1:1:1').split(':');
           navigateTo('ayahs', { surah: parseInt(s, 10), highlightWord: state.selectedWordKey });
+        } else if (state.currentView === 'tafsir') {
+          if (!audioPlayer.paused) audioPlayer.pause();
+          navigateTo('ayahs', { surah: state.selectedTafsirSurah, scrollToAyah: state.selectedTafsirAyah });
         } else if (state.currentView === 'ayahs') {
           // Go back to Surah list
           navigateTo('surahs');
@@ -8911,16 +8959,24 @@
       };
     });
 
-    // Keyboard Left/Right Arrow Navigation on Word Detail page
+    // Keyboard Left/Right Arrow Navigation on Word Detail & Ayah Tafsir pages
     window.addEventListener('keydown', (e) => {
-      if (state.currentView !== 'word') return;
+      if (state.currentView !== 'word' && state.currentView !== 'tafsir') return;
       if (window.WordShareCard && typeof window.WordShareCard.isOpen === 'function' && window.WordShareCard.isOpen()) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
 
-      if (e.key === 'ArrowLeft') {
-        if (state.currentWordPrevKey) goToWord(state.currentWordPrevKey);
-      } else if (e.key === 'ArrowRight') {
-        if (state.currentWordNextKey) goToWord(state.currentWordNextKey);
+      if (state.currentView === 'word') {
+        if (e.key === 'ArrowLeft') {
+          if (state.currentWordPrevKey) goToWord(state.currentWordPrevKey);
+        } else if (e.key === 'ArrowRight') {
+          if (state.currentWordNextKey) goToWord(state.currentWordNextKey);
+        }
+      } else if (state.currentView === 'tafsir') {
+        if (e.key === 'ArrowLeft' && state.tafsirPrevAyah) {
+          navigateTo('tafsir', state.tafsirPrevAyah);
+        } else if (e.key === 'ArrowRight' && state.tafsirNextAyah) {
+          navigateTo('tafsir', state.tafsirNextAyah);
+        }
       }
     });
 
@@ -8928,23 +8984,31 @@
     let touchStartX = 0;
     let touchStartY = 0;
     document.addEventListener('touchstart', (e) => {
-      if (state.currentView !== 'word') return;
+      if (state.currentView !== 'word' && state.currentView !== 'tafsir') return;
       if (window.WordShareCard && typeof window.WordShareCard.isOpen === 'function' && window.WordShareCard.isOpen()) return;
       touchStartX = e.changedTouches[0].screenX;
       touchStartY = e.changedTouches[0].screenY;
     }, { passive: true });
 
     document.addEventListener('touchend', (e) => {
-      if (state.currentView !== 'word') return;
+      if (state.currentView !== 'word' && state.currentView !== 'tafsir') return;
       if (window.WordShareCard && typeof window.WordShareCard.isOpen === 'function' && window.WordShareCard.isOpen()) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       const deltaX = e.changedTouches[0].screenX - touchStartX;
       const deltaY = e.changedTouches[0].screenY - touchStartY;
       if (Math.abs(deltaX) > 60 && Math.abs(deltaY) < 55) {
-        if (deltaX < 0 && state.currentWordNextKey) {
-          goToWord(state.currentWordNextKey);
-        } else if (deltaX > 0 && state.currentWordPrevKey) {
-          goToWord(state.currentWordPrevKey);
+        if (state.currentView === 'word') {
+          if (deltaX < 0 && state.currentWordNextKey) {
+            goToWord(state.currentWordNextKey);
+          } else if (deltaX > 0 && state.currentWordPrevKey) {
+            goToWord(state.currentWordPrevKey);
+          }
+        } else if (state.currentView === 'tafsir') {
+          if (deltaX < 0 && state.tafsirNextAyah) {
+            navigateTo('tafsir', state.tafsirNextAyah);
+          } else if (deltaX > 0 && state.tafsirPrevAyah) {
+            navigateTo('tafsir', state.tafsirPrevAyah);
+          }
         }
       }
     }, { passive: true });
@@ -9076,6 +9140,9 @@
       if (window.TopicsView && typeof window.TopicsView.refreshTajweed === 'function') {
         window.TopicsView.refreshTajweed();
       }
+      if (state.currentView === 'tafsir') {
+        renderTafsirPageView(state.selectedTafsirSurah, state.selectedTafsirAyah);
+      }
     },
     onHideMeaningsChanged: (enabled) => {
       state.hideMeaningsMode = Boolean(enabled);
@@ -9090,6 +9157,17 @@
       }
       if (window.TopicsView && typeof window.TopicsView.refreshTajweed === 'function') {
         window.TopicsView.refreshTajweed();
+      }
+      if (state.currentView === 'tafsir') {
+        renderTafsirPageView(state.selectedTafsirSurah, state.selectedTafsirAyah);
+      }
+    },
+    onTafsirsChanged: () => {
+      if (window.QuranEditions && typeof window.QuranEditions.syncExternalSummaryUI === 'function') {
+        window.QuranEditions.syncExternalSummaryUI();
+      }
+      if (state.currentView === 'tafsir') {
+        renderTafsirPageView(state.selectedTafsirSurah, state.selectedTafsirAyah);
       }
     },
     startSurahRecitation,

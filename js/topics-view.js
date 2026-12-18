@@ -33,6 +33,7 @@
     const onSelectTopic = options.onSelectTopic || (() => {});
     const onBackToTopics = options.onBackToTopics || (() => {});
     const onOpenSurahAyah = options.onOpenSurahAyah || (() => {});
+    const onOpenTafsir = typeof options.onOpenTafsir === 'function' ? options.onOpenTafsir : null;
     const onOpenWord = options.onOpenWord || (() => {});
     const onPlayWordAudio = options.onPlayWordAudio || (() => {});
 
@@ -280,8 +281,9 @@
               <span>${ayah.surahNameBn} · ${toBn(ayah.surah)}:${toBn(ayah.ayah)}</span>
             </div>
             <div class="ayah-actions">
-              <button type="button" class="ayah-icon-btn btn-topic-share" aria-label="আয়াত শেয়ার কার্ড" title="শেয়ার কার্ড তৈরি করুন">
-                <span class="icon">${Icons.share || ''}</span>
+              <button type="button" class="ayah-tafsir-btn btn-topic-tafsir" aria-label="আয়াতের তাফসীর পড়ুন" title="এই আয়াতের তাফসীর পড়ুন">
+                <span class="icon">${Icons.book || ''}</span>
+                <span>তাফসীর</span>
               </button>
               <button type="button" class="ayah-quiz-btn btn-topic-jump" title="সম্পূর্ণ সূরায় এই আয়াতে যান">
                 <span>সূরায় পড়ুন</span>
@@ -300,18 +302,10 @@
           </details>
         `;
 
-        const payload = {
-          surah: ayah.surah,
-          ayah: ayah.ayah,
-          surahNameBn: ayah.surahNameBn,
-          arabic: ayah.arabic,
-          translationBn: ayah.translation_bn,
-        };
-
-        const shareBtn = card.querySelector('.btn-topic-share');
-        if (shareBtn && global.AyahShareCard) {
-          shareBtn.onclick = () => {
-            global.AyahShareCard.open(payload);
+        const tafsirBtn = card.querySelector('.btn-topic-tafsir');
+        if (tafsirBtn && onOpenTafsir) {
+          tafsirBtn.onclick = () => {
+            onOpenTafsir(ayah.surah, ayah.ayah);
           };
         }
 

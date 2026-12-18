@@ -68,7 +68,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'মাওলানা মুহিউদ্দীন খান',
-      subtitle_bn: 'ঐতিহ্যবাহী ও বহুল পঠিত ধ্রুপদী অনুবাদ',
+      subtitle_bn: 'ঐতিহ্যবাহী ও ধ্রুপদী বাংলা অনুবাদ',
       provider: 'built-in',
       isBuiltIn: true,
       sourceName: 'বিল্ট-ইন অফলাইন ডাটাবেস',
@@ -80,7 +80,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'তাইসীরুল কুরআন',
-      subtitle_bn: 'তাওহীদ পাবলিকেশন · সহজ ও সাবলীল আধুনিক বাংলা',
+      subtitle_bn: 'তাওহীদ পাবলিকেশন · সহজ বাংলা',
       provider: 'quran-com-translation',
       resourceId: 161,
       isBuiltIn: false,
@@ -94,7 +94,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'শাইখ মুজিবুর রহমান',
-      subtitle_bn: 'দারুসসালাম পাবলিকেশন · স্পষ্ট ও প্রামাণ্য অনুবাদ',
+      subtitle_bn: 'দারুসসালাম · স্পষ্ট ও প্রামাণ্য অনুবাদ',
       provider: 'quran-com-translation',
       resourceId: 163,
       isBuiltIn: false,
@@ -107,8 +107,8 @@
       id: 'bn_zakaria',
       kind: 'translation',
       language: 'bn',
-      title_bn: 'ড. আবু বকর মুহাম্মাদ যাকারিয়া',
-      subtitle_bn: 'কিং ফাহাদ কমপ্লেক্স · আকীদা ও তাফসীরসম্মত অনুবাদ',
+      title_bn: 'ড. আবু বকর যাকারিয়া',
+      subtitle_bn: 'কিং ফাহাদ · তাফসীরসম্মত অনুবাদ',
       provider: 'quran-com-translation',
       resourceId: 213,
       isBuiltIn: false,
@@ -122,7 +122,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'রাওয়াইউল বায়ান',
-      subtitle_bn: 'বায়ান ফাউন্ডেশন · সাহিত্যিক ও বিশুদ্ধ গদ্য',
+      subtitle_bn: 'বায়ান ফাউন্ডেশন · বিশুদ্ধ গদ্য',
       provider: 'quran-com-translation',
       resourceId: 162,
       isBuiltIn: false,
@@ -136,7 +136,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'ড. জহুরুল হক',
-      subtitle_bn: 'সংক্ষিপ্ত ও আরবি শব্দের কাছাকাছি সহজ অনুবাদ',
+      subtitle_bn: 'সংক্ষিপ্ত ও শব্দের কাছাকাছি অনুবাদ',
       provider: 'alquran-cloud',
       editionKey: 'bn.hoque',
       isBuiltIn: false,
@@ -150,7 +150,7 @@
       kind: 'translation',
       language: 'bn',
       title_bn: 'রোওয়াদ ট্রান্সলেশন সেন্টার',
-      subtitle_bn: 'পরিচ্ছন্ন ও সহজবোধ্য আন্তর্জাতিক অনুবাদ প্রজেক্ট',
+      subtitle_bn: 'পরিচ্ছন্ন ও সহজবোধ্য বাংলা অনুবাদ',
       provider: 'quranenc',
       editionKey: 'bengali_rwwad',
       isBuiltIn: false,
@@ -158,6 +158,74 @@
       sourceUrl: 'https://quranenc.com/api/v1/translation/sura/bengali_rwwad/{surah}',
       surahUrlTemplate: 'https://quranenc.com/api/v1/translation/sura/bengali_rwwad/{surah}',
       estimatedBytes: 1750000
+    },
+    // ============================================================
+    // 5 VERIFIED BENGALI TAFSIRS (EXTENSIBLE TAFSIR CATALOG)
+    // ============================================================
+    {
+      id: 'bn_tafsir_kaseer',
+      kind: 'tafsir',
+      language: 'bn',
+      title_bn: 'তাফসীর ইবনে কাসীর',
+      subtitle_bn: 'তাওহীদ পাবলিকেশন · বিশদ ও প্রামাণ্য',
+      provider: 'spa5k-tafsir',
+      slug: 'bn-tafseer-ibn-e-kaseer',
+      isBuiltIn: false,
+      sourceName: 'Tafsir API CDN (Ibn Kathir)',
+      sourceUrl: 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/bn-tafseer-ibn-e-kaseer/{surah}.json',
+      estimatedBytes: 24500000
+    },
+    {
+      id: 'bn_tafsir_fathul',
+      kind: 'tafsir',
+      language: 'bn',
+      title_bn: 'তাফসীর ফাতহুল মাজীদ',
+      subtitle_bn: 'আলে-শাইখ · প্রাঞ্জল ও সম্মিলিত ব্যাখ্যা',
+      provider: 'quran-com-tafsir',
+      resourceId: 381,
+      isBuiltIn: false,
+      sourceName: 'Quran.com API v4',
+      sourceUrl: 'https://api.quran.com/api/v4/tafsirs/381/by_chapter/{surah}?per_page=300',
+      estimatedBytes: 9800000
+    },
+    {
+      id: 'bn_tafsir_ahsanul',
+      kind: 'tafsir',
+      language: 'bn',
+      title_bn: 'তাফসীর আহসানুল বায়ান',
+      subtitle_bn: 'বায়ান ফাউন্ডেশন · নির্ভরযোগ্য সংক্ষিপ্ত',
+      provider: 'spa5k-tafsir',
+      slug: 'bn-tafsir-ahsanul-bayaan',
+      isBuiltIn: false,
+      sourceName: 'Tafsir API CDN (Ahsanul Bayaan)',
+      sourceUrl: 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/bn-tafsir-ahsanul-bayaan/{surah}.json',
+      estimatedBytes: 11200000
+    },
+    {
+      id: 'bn_tafsir_zakaria',
+      kind: 'tafsir',
+      language: 'bn',
+      title_bn: 'তাফসীর আবু বকর যাকারিয়া',
+      subtitle_bn: 'কিং ফাহাদ কমপ্লেক্স · প্রামাণ্য তাফসীর',
+      provider: 'spa5k-tafsir',
+      slug: 'bn-tafsir-abu-bakr-zakaria',
+      isBuiltIn: false,
+      sourceName: 'Tafsir API CDN (Abu Bakr Zakaria)',
+      sourceUrl: 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/bn-tafsir-abu-bakr-zakaria/{surah}.json',
+      estimatedBytes: 13800000
+    },
+    {
+      id: 'bn_tafsir_mokhtasar',
+      kind: 'tafsir',
+      language: 'bn',
+      title_bn: 'তাফসীর আল-মুখতাসার',
+      subtitle_bn: 'সহজ ও সংক্ষিপ্ত আয়াতভিত্তিক ব্যাখ্যা',
+      provider: 'spa5k-tafsir',
+      slug: 'bengali-mokhtasar',
+      isBuiltIn: false,
+      sourceName: 'Tafsir API CDN (Al-Mukhtasar)',
+      sourceUrl: 'https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/bengali-mokhtasar/{surah}.json',
+      estimatedBytes: 4200000
     }
   ];
 
@@ -299,6 +367,127 @@
       dict[String(ayahNum)] = cleaner(item && item.text ? item.text : '');
     }
     return dict;
+  }
+
+  /**
+   * Deduplicates & maps both individual and grouped/range-ayah Tafsirs
+   * (e.g., Fathul Majid preceding empty ayahs -> 3-5, or Ibn Kathir consecutive identical texts -> 8-9).
+   * Returns `{ groups: { [key]: { from, to, text } }, map: { [ayahStr]: key } }`.
+   */
+  function buildGroupedTafsirSurah(entries) {
+    const list = (Array.isArray(entries) ? entries : [])
+      .filter((e) => e && Number(e.ayah) > 0)
+      .slice()
+      .sort((a, b) => Number(a.ayah) - Number(b.ayah));
+
+    const finalizedGroups = [];
+    let pendingEmptyAyahs = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const ayahNum = Number(list[i].ayah);
+      const text = String(list[i].text || '').trim();
+
+      if (!text) {
+        pendingEmptyAyahs.push(ayahNum);
+        continue;
+      }
+
+      if (pendingEmptyAyahs.length > 0) {
+        // Grouped pattern where preceding ayahs share the upcoming commentary (e.g. Fathul Majid)
+        const fromAyah = pendingEmptyAyahs[0];
+        const toAyah = ayahNum;
+        finalizedGroups.push({ from: fromAyah, to: toAyah, text });
+        pendingEmptyAyahs = [];
+      } else if (
+        finalizedGroups.length > 0 &&
+        finalizedGroups[finalizedGroups.length - 1].text === text &&
+        finalizedGroups[finalizedGroups.length - 1].to === ayahNum - 1
+      ) {
+        // Grouped pattern where consecutive ayahs carry identical duplicated text (e.g. Ibn Kathir)
+        finalizedGroups[finalizedGroups.length - 1].to = ayahNum;
+      } else {
+        finalizedGroups.push({ from: ayahNum, to: ayahNum, text });
+      }
+    }
+
+    // Attach any trailing empty ayahs to the last available group so no ayah is orphaned
+    if (pendingEmptyAyahs.length > 0 && finalizedGroups.length > 0) {
+      finalizedGroups[finalizedGroups.length - 1].to = pendingEmptyAyahs[pendingEmptyAyahs.length - 1];
+    }
+
+    const groups = {};
+    const map = {};
+    for (let i = 0; i < finalizedGroups.length; i++) {
+      const g = finalizedGroups[i];
+      const key = g.from === g.to ? String(g.from) : `${g.from}-${g.to}`;
+      groups[key] = { from: g.from, to: g.to, text: g.text };
+      for (let a = g.from; a <= g.to; a++) {
+        map[String(a)] = key;
+      }
+    }
+
+    return { groups, map };
+  }
+
+  function resolveTafsirForAyah(surahTafsirData, ayahNum) {
+    const aKey = String(parseInt(ayahNum, 10) || 1);
+    if (!surahTafsirData || typeof surahTafsirData !== 'object') return null;
+
+    if (surahTafsirData.groups && surahTafsirData.map) {
+      const groupKey = surahTafsirData.map[aKey];
+      if (!groupKey || !surahTafsirData.groups[groupKey]) return null;
+      const g = surahTafsirData.groups[groupKey];
+      const fromAyah = Number(g.from) || Number(aKey);
+      const toAyah = Number(g.to) || fromAyah;
+      return {
+        text: g.text || '',
+        fromAyah,
+        toAyah,
+        isGrouped: toAyah > fromAyah
+      };
+    }
+
+    // Backward-compatible flat ayah map fallback
+    const direct = surahTafsirData[aKey];
+    if (typeof direct === 'string' && direct.trim()) {
+      const n = Number(aKey);
+      return { text: direct, fromAyah: n, toAyah: n, isGrouped: false };
+    }
+    return null;
+  }
+
+  function parseQuranComTafsirWithRanges(json) {
+    const list = json && Array.isArray(json.tafsirs) ? json.tafsirs : [];
+    const entries = [];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      let ayahNum = i + 1;
+      if (item && item.verse_key && String(item.verse_key).includes(':')) {
+        const parsedAyah = parseInt(String(item.verse_key).split(':')[1], 10);
+        if (parsedAyah > 0) ayahNum = parsedAyah;
+      }
+      entries.push({
+        ayah: ayahNum,
+        text: sanitizeTafsirHtml(item && item.text ? item.text : '')
+      });
+    }
+    return buildGroupedTafsirSurah(entries);
+  }
+
+  function parseSpa5kTafsirSurahResponse(json) {
+    const rawList = Array.isArray(json)
+      ? json
+      : (json && Array.isArray(json.ayahs) ? json.ayahs : []);
+    const entries = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const item = rawList[i] || {};
+      const ayahNum = parseInt(item.ayah, 10) || (i + 1);
+      entries.push({
+        ayah: ayahNum,
+        text: sanitizeTafsirHtml(item.text || '')
+      });
+    }
+    return buildGroupedTafsirSurah(entries);
   }
 
   function parseAlQuranCloudSurahResponse(json) {
@@ -479,28 +668,111 @@
       }
     },
 
-    // Future Tafsir Adapter (Quran.com Tafsir API v4) — pluggable with 1 config object in EDITIONS_CATALOG
+    // Tafsir Adapter (Quran.com Tafsir API v4 — handles single & multi-ayah grouped ranges cleanly)
     'quran-com-tafsir': {
       async fetchSurah(edition, surahNum, opts = {}) {
-        const url = `https://api.quran.com/api/v4/tafsirs/${edition.resourceId}/by_chapter/${surahNum}`;
-        const res = await fetch(url, { signal: opts.signal });
-        if (!res.ok) throw new Error(`Quran.com Tafsir HTTP ${res.status}`);
-        const json = await res.json();
-        return parseQuranComSurahResponse(json, 'tafsir');
+        const url = `https://api.quran.com/api/v4/tafsirs/${edition.resourceId}/by_chapter/${surahNum}?per_page=300`;
+        let attempt = 0;
+        while (attempt < 3) {
+          const res = await fetch(url, { signal: opts.signal });
+          if (res.status === 429 && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+            attempt++;
+            continue;
+          }
+          if (!res.ok) throw new Error(`Quran.com Tafsir HTTP ${res.status}`);
+          const json = await res.json();
+          return parseQuranComTafsirWithRanges(json);
+        }
+        throw new Error('Quran.com Tafsir rate limited');
       },
       async fetchAllSurahs(edition, opts = {}) {
         const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
         const signal = opts.signal;
         const map = new Map();
+        const existingSurahs = opts.existingSurahs instanceof Set ? opts.existingSurahs : new Set();
+
+        const missing = [];
         for (let s = 1; s <= TOTAL_SURAHS; s++) {
-          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          const dict = await this.fetchSurah(edition, s, opts);
-          map.set(s, dict);
-          if (typeof opts.onSurahChunk === 'function') {
-            await opts.onSurahChunk(s, dict);
-          }
-          onProgress({ done: s, total: TOTAL_SURAHS, percent: Math.round((s / TOTAL_SURAHS) * 100) });
+          if (!existingSurahs.has(s)) missing.push(s);
         }
+
+        let completed = TOTAL_SURAHS - missing.length;
+        onProgress({ done: completed, total: TOTAL_SURAHS, percent: Math.round((completed / TOTAL_SURAHS) * 100) });
+
+        let cursor = 0;
+        const CONCURRENCY = 4;
+        const workers = [];
+        for (let w = 0; w < Math.min(CONCURRENCY, missing.length); w++) {
+          workers.push((async () => {
+            while (cursor < missing.length) {
+              if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              const sNum = missing[cursor++];
+              const dict = await this.fetchSurah(edition, sNum, opts);
+              map.set(sNum, dict);
+              if (typeof opts.onSurahChunk === 'function') {
+                await opts.onSurahChunk(sNum, dict);
+              }
+              completed++;
+              onProgress({
+                done: completed,
+                total: TOTAL_SURAHS,
+                percent: Math.min(99, Math.round((completed / TOTAL_SURAHS) * 100))
+              });
+            }
+          })());
+        }
+        await Promise.all(workers);
+        return map;
+      }
+    },
+
+    // Static CDN Tafsir Adapter (spa5k/tafsir_api via jsDelivr — fast parallel download & grouped-ayah dedup)
+    'spa5k-tafsir': {
+      async fetchSurah(edition, surahNum, opts = {}) {
+        const url = `https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@main/tafsir/${encodeURIComponent(edition.slug)}/${surahNum}.json`;
+        const res = await fetch(url, { signal: opts.signal });
+        if (!res.ok) throw new Error(`Tafsir CDN HTTP ${res.status}`);
+        const json = await res.json();
+        return parseSpa5kTafsirSurahResponse(json);
+      },
+      async fetchAllSurahs(edition, opts = {}) {
+        const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : () => {};
+        const signal = opts.signal;
+        const map = new Map();
+        const existingSurahs = opts.existingSurahs instanceof Set ? opts.existingSurahs : new Set();
+
+        const missing = [];
+        for (let s = 1; s <= TOTAL_SURAHS; s++) {
+          if (!existingSurahs.has(s)) missing.push(s);
+        }
+
+        let completed = TOTAL_SURAHS - missing.length;
+        onProgress({ done: completed, total: TOTAL_SURAHS, percent: Math.round((completed / TOTAL_SURAHS) * 100) });
+
+        let cursor = 0;
+        const CONCURRENCY = 8;
+        const workers = [];
+        for (let w = 0; w < Math.min(CONCURRENCY, missing.length); w++) {
+          workers.push((async () => {
+            while (cursor < missing.length) {
+              if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+              const sNum = missing[cursor++];
+              const dict = await this.fetchSurah(edition, sNum, opts);
+              map.set(sNum, dict);
+              if (typeof opts.onSurahChunk === 'function') {
+                await opts.onSurahChunk(sNum, dict);
+              }
+              completed++;
+              onProgress({
+                done: completed,
+                total: TOTAL_SURAHS,
+                percent: Math.min(99, Math.round((completed / TOTAL_SURAHS) * 100))
+              });
+            }
+          })());
+        }
+        await Promise.all(workers);
         return map;
       }
     },
@@ -608,6 +880,12 @@
     return { ok: true, selected: saved };
   }
 
+  function getDefaultTafsirIds() {
+    return getCatalog('tafsir')
+      .filter((e) => !String(e.id || '').startsWith('test_'))
+      .map((e) => e.id);
+  }
+
   function getSelectedTafsirIds() {
     const validIds = new Set(getCatalog('tafsir').map((e) => e.id));
     try {
@@ -616,12 +894,44 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            return Array.from(new Set(parsed.filter((id) => validIds.has(id))));
+            const filtered = Array.from(new Set(parsed.filter((id) => validIds.has(id))));
+            if (filtered.length > 0) return filtered;
           }
         }
       }
     } catch (_e) {}
-    return [];
+    return getDefaultTafsirIds();
+  }
+
+  function setSelectedTafsirIds(ids) {
+    const catalogTafsirs = getCatalog('tafsir');
+    const validSet = new Set(catalogTafsirs.map((e) => e.id));
+    const inputSet = new Set(Array.isArray(ids) ? ids.filter((id) => validSet.has(id)) : []);
+    const ordered = catalogTafsirs.map((e) => e.id).filter((id) => inputSet.has(id));
+    const fallback = getDefaultTafsirIds();
+    const finalIds = ordered.length > 0 ? ordered : (fallback.length > 0 ? [fallback[0]] : []);
+
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(TAFSIR_SELECTION_STORAGE_KEY, JSON.stringify(finalIds));
+      }
+    } catch (_e) {}
+
+    notifyChange();
+    return finalIds;
+  }
+
+  function toggleTafsirSelection(editionId) {
+    const current = getSelectedTafsirIds();
+    const exists = current.includes(editionId);
+    if (exists && current.length <= 1) {
+      return { ok: false, reason: 'minimum_one_tafsir', selected: current };
+    }
+    const next = exists
+      ? current.filter((id) => id !== editionId)
+      : current.concat(editionId);
+    const saved = setSelectedTafsirIds(next);
+    return { ok: true, selected: saved };
   }
 
   // ============================================================
@@ -984,7 +1294,10 @@
         };
         saveMetaIndexToStorage();
       } else {
-        const existingSurahs = edition.provider === 'quranenc'
+        const supportsChunkResume = edition.provider === 'quranenc'
+          || edition.provider === 'quran-com-tafsir'
+          || edition.provider === 'spa5k-tafsir';
+        const existingSurahs = supportsChunkResume
           ? await getCachedSurahNumbersForEdition(editionId)
           : new Set();
 
@@ -1002,12 +1315,10 @@
           }
         });
 
-        if (surahMap && surahMap.size > 0) {
-          if (edition.provider === 'quranenc' && existingSurahs.size > 0) {
-            await refreshEditionMetaFromDB(editionId);
-          } else {
-            await saveFullEditionToDB(editionId, surahMap);
-          }
+        if (supportsChunkResume) {
+          await refreshEditionMetaFromDB(editionId);
+        } else if (surahMap && surahMap.size > 0) {
+          await saveFullEditionToDB(editionId, surahMap);
         }
       }
 
@@ -1156,9 +1467,10 @@
     };
   }
 
-  function getSummaryStats() {
-    const list = getCatalog('translation');
-    const selected = getSelectedTranslationIds();
+  function getSummaryStats(kind = 'translation') {
+    const targetKind = kind === 'tafsir' ? 'tafsir' : 'translation';
+    const list = getCatalog(targetKind).filter((e) => !String(e.id || '').startsWith('test_'));
+    const selected = targetKind === 'tafsir' ? getSelectedTafsirIds() : getSelectedTranslationIds();
     let downloadedCount = 0;
     let totalOfflineBytes = 0;
     list.forEach((ed) => {
@@ -1167,6 +1479,7 @@
       if (!ed.isBuiltIn && st.totalBytes > 0) totalOfflineBytes += st.totalBytes;
     });
     return {
+      kind: targetKind,
       totalCount: list.length,
       selectedIds: selected,
       selectedCount: selected.length,
@@ -1210,7 +1523,7 @@
       const ed = getEdition(id);
       return ed ? ed.title_bn : id;
     });
-    const stats = getSummaryStats();
+    const stats = getSummaryStats('translation');
 
     const sidebarSummary = document.getElementById('sidebar-translations-summary');
     if (sidebarSummary) {
@@ -1226,7 +1539,7 @@
 
     const sidebarDlSub = document.getElementById('sidebar-translations-dl-status');
     if (sidebarDlSub) {
-      sidebarDlSub.textContent = `${toBn(stats.downloadedCount)}/${toBn(stats.totalCount)}টি অফলাইনে আছে • একসাথে নামান`;
+      sidebarDlSub.textContent = `${toBn(stats.downloadedCount)}/${toBn(stats.totalCount)}টি অফলাইনে আছে`;
     }
 
     const sidebarDlBadge = document.getElementById('sidebar-translations-dl-badge');
@@ -1241,13 +1554,26 @@
         ? `অনুবাদ (${toBn(selected.length)})`
         : 'অনুবাদ';
     }
+
+    // Tafsir external sidebar indicators
+    const tafsirStats = getSummaryStats('tafsir');
+    const sidebarTafsirDlSub = document.getElementById('sidebar-tafsirs-dl-status');
+    if (sidebarTafsirDlSub) {
+      sidebarTafsirDlSub.textContent = `${toBn(tafsirStats.downloadedCount)}/${toBn(tafsirStats.totalCount)}টি অফলাইনে আছে`;
+    }
+
+    const sidebarTafsirDlBadge = document.getElementById('sidebar-tafsirs-dl-badge');
+    if (sidebarTafsirDlBadge) {
+      sidebarTafsirDlBadge.textContent = tafsirStats.downloadedCount >= tafsirStats.totalCount ? 'সম্পূর্ণ' : 'ম্যানেজ';
+      sidebarTafsirDlBadge.classList.toggle('done', tafsirStats.downloadedCount >= tafsirStats.totalCount);
+    }
   }
 
   // ============================================================
-  // DEDICATED TRANSLATION PICKER & MULTI-DOWNLOAD MODAL UI
+  // COMPACT EDITION PICKER & OFFLINE DOWNLOAD MODAL (TRANSLATION / TAFSIR)
   // ============================================================
   let activeModalBackdrop = null;
-  let batchQueueSelection = new Set();
+  let activeModalKind = 'translation';
 
   function toast(message, type = 'info') {
     if (global && global.UIOverlay && typeof global.UIOverlay.toast === 'function') {
@@ -1255,158 +1581,111 @@
     }
   }
 
-  function renderManagerModalBody(modalBox) {
+  function renderManagerModalBody(modalBox, kind = activeModalKind) {
     if (!modalBox) return;
+    const targetKind = kind === 'tafsir' ? 'tafsir' : 'translation';
     const Icons = (global && global.Icons) || {};
-    const list = getCatalog('translation');
-    const selectedIds = new Set(getSelectedTranslationIds());
-    const stats = getSummaryStats();
+    const list = getCatalog(targetKind).filter((e) => !String(e.id || '').startsWith('test_'));
+    const selectedIds = new Set(targetKind === 'tafsir' ? getSelectedTafsirIds() : getSelectedTranslationIds());
+    const stats = getSummaryStats(targetKind);
 
-    // Auto-check downloadable items that aren't downloaded yet if batchQueueSelection is empty
-    const notDownloadedIds = list
-      .filter((ed) => !ed.isBuiltIn && !getEditionDownloadStatus(ed.id).isComplete)
-      .map((ed) => ed.id);
-
-    const anyDownloading = activeDownloads.size > 0;
-    const allDownloaded = notDownloadedIds.length === 0;
-    const checkedForBatch = Array.from(batchQueueSelection).filter((id) => notDownloadedIds.includes(id));
-
-    const cardsHtml = list.map((ed) => {
+    const rowsHtml = list.map((ed) => {
       const isSelected = selectedIds.has(ed.id);
       const st = getEditionDownloadStatus(ed.id);
-      const isBatchChecked = batchQueueSelection.has(ed.id);
 
-      let statusTagHtml = '';
+      let sizeLabel = '';
       let actionHtml = '';
 
       if (ed.isBuiltIn) {
-        statusTagHtml = `<span class="ed-status-badge is-saved">বিল্ট-ইন অফলাইন</span>`;
-        actionHtml = `<span class="ed-builtin-note">সবসময় সংরক্ষিত</span>`;
-      } else if (st.isDownloading) {
-        statusTagHtml = `<span class="ed-status-badge is-downloading tabular-nums">ডাউনলোড হচ্ছে ${toBn(st.percent)}%</span>`;
+        sizeLabel = formatBytesBn(ed.estimatedBytes);
         actionHtml = `
-          <button type="button" class="ed-action-btn danger" data-ed-stop="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} ডাউনলোড থামান">
-            <span>থামান</span>
+          <span class="ed-row-status-icon is-saved" title="বিল্ট-ইন সংরক্ষিত" aria-label="বিল্ট-ইন সংরক্ষিত">
+            <span class="icon" aria-hidden="true">${Icons.checkCircle || Icons.check || ''}</span>
+          </span>
+        `;
+      } else if (st.isDownloading) {
+        sizeLabel = `${toBn(st.percent)}%`;
+        actionHtml = `
+          <button type="button" class="ed-row-icon-btn is-downloading tabular-nums" data-ed-stop="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} ডাউনলোড থামান" title="থামান">
+            <span class="ed-row-pct">${toBn(st.percent)}%</span>
           </button>
         `;
       } else if (st.isComplete) {
-        statusTagHtml = `<span class="ed-status-badge is-saved tabular-nums">অফলাইন (${formatBytesBn(st.totalBytes || ed.estimatedBytes)})</span>`;
+        sizeLabel = formatBytesBn(st.totalBytes || ed.estimatedBytes);
         actionHtml = `
-          <button type="button" class="ed-action-btn danger-ghost" data-ed-delete="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} অফলাইন ডাটা মুছুন">
+          <button type="button" class="ed-row-icon-btn is-delete" data-ed-delete="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} অফলাইন ডাটা মুছুন" title="মুছুন">
             <span class="icon" aria-hidden="true">${Icons.trash || ''}</span>
-            <span>মুছুন</span>
           </button>
         `;
       } else {
-        const partialInfo = st.downloadedSurahsCount > 0
-          ? `আংশিক (${toBn(st.downloadedSurahsCount)}/${toBn(TOTAL_SURAHS)})`
-          : `~${formatBytesBn(ed.estimatedBytes)}`;
-        statusTagHtml = `<span class="ed-status-badge is-online tabular-nums">${partialInfo}</span>`;
+        sizeLabel = `~${formatBytesBn(ed.estimatedBytes)}`;
         actionHtml = `
-          <label class="ed-batch-pick" title="একসাথে ডাউনলোডের জন্য টিক দিন">
-            <input type="checkbox" class="ed-batch-checkbox" data-ed-batch="${escapeHtml(ed.id)}" ${isBatchChecked ? 'checked' : ''} aria-label="${escapeHtml(ed.title_bn)} ব্যাচ ডাউনলোডের জন্য বাছুন">
-            <span>ব্যাচ</span>
-          </label>
-          <button type="button" class="ed-action-btn primary" data-ed-download="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} অফলাইনে ডাউনলোড করুন">
+          <button type="button" class="ed-row-icon-btn is-download" data-ed-download="${escapeHtml(ed.id)}" aria-label="${escapeHtml(ed.title_bn)} অফলাইনে ডাউনলোড করুন" title="ডাউনলোড">
             <span class="icon" aria-hidden="true">${Icons.download || ''}</span>
-            <span>ডাউনলোড</span>
           </button>
         `;
       }
 
       const progressBarHtml = st.isDownloading
         ? `
-          <div class="ed-progress-track" aria-label="ডাউনলোড অগ্রগতি">
-            <div class="ed-progress-fill" style="width:${Math.max(4, st.percent)}%"></div>
+          <div class="ed-row-progress" aria-label="ডাউনলোড অগ্রগতি">
+            <div class="ed-row-progress-fill" style="width:${Math.max(4, st.percent)}%"></div>
           </div>
         `
         : '';
 
       return `
-        <div class="ed-card ${isSelected ? 'is-selected' : ''}" data-ed-card="${escapeHtml(ed.id)}">
-          <div class="ed-card-top">
-            <button type="button" class="ed-select-toggle" data-ed-toggle="${escapeHtml(ed.id)}" role="checkbox" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escapeHtml(ed.title_bn)} প্রদর্শনের জন্য নির্বাচন করুন">
+        <div class="ed-row ${isSelected ? 'is-selected' : ''} ${st.isDownloading ? 'is-downloading' : ''}" data-ed-card="${escapeHtml(ed.id)}">
+          <div class="ed-row-main">
+            <button type="button" class="ed-row-toggle" data-ed-toggle="${escapeHtml(ed.id)}" role="checkbox" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escapeHtml(ed.title_bn)} প্রদর্শনের জন্য নির্বাচন করুন">
               <span class="ed-check-box ${isSelected ? 'checked' : ''}" aria-hidden="true">
                 ${isSelected ? (Icons.check || '✓') : ''}
               </span>
-              <span class="ed-card-info">
-                <strong class="ed-card-title">${escapeHtml(ed.title_bn)}</strong>
-                <span class="ed-card-sub">${escapeHtml(ed.subtitle_bn)}</span>
+              <span class="ed-row-text">
+                <strong class="ed-row-title">${escapeHtml(ed.title_bn)}</strong>
+                <span class="ed-row-sub">${escapeHtml(ed.subtitle_bn)}</span>
               </span>
             </button>
-          </div>
-          ${progressBarHtml}
-          <div class="ed-card-footer">
-            <div class="ed-card-meta">
-              ${statusTagHtml}
-              <span class="ed-source-chip" title="${escapeHtml(ed.sourceUrl)}">${escapeHtml(ed.sourceName)}</span>
-            </div>
-            <div class="ed-card-actions">
+            <div class="ed-row-right">
+              <span class="ed-row-size tabular-nums">${sizeLabel}</span>
               ${actionHtml}
             </div>
           </div>
-          <div class="ed-source-url-line" title="ডাউনলোড উৎস লিংক">${escapeHtml(ed.sourceUrl)}</div>
+          ${progressBarHtml}
         </div>
       `;
     }).join('');
 
-    const batchBtnLabel = checkedForBatch.length > 0
-      ? `নির্বাচিতগুলো ডাউনলোড (${toBn(checkedForBatch.length)})`
-      : 'সবগুলো একসাথে ডাউনলোড';
-
-    const bulkDownloadDisabled = allDownloaded || anyDownloading;
-
     const listEl = modalBox.querySelector('#ed-list-body');
     const summaryEl = modalBox.querySelector('#ed-modal-summary');
-    const bulkBtn = modalBox.querySelector('#ed-bulk-download-btn');
-    const selectAllBtn = modalBox.querySelector('#ed-select-all-btn');
 
     if (summaryEl) {
-      summaryEl.textContent = `${toBn(stats.selectedCount)}টি অনুবাদ কার্ডে প্রদর্শিত হচ্ছে · ${toBn(stats.downloadedCount)}/${toBn(stats.totalCount)}টি অফলাইনে সংরক্ষিত`;
-    }
-    if (bulkBtn) {
-      bulkBtn.disabled = bulkDownloadDisabled;
-      const lbl = bulkBtn.querySelector('.ed-bulk-label');
-      if (lbl) lbl.textContent = anyDownloading ? 'ডাউনলোড চলছে…' : (allDownloaded ? 'সব অনুবাদ অফলাইনে সংরক্ষিত' : batchBtnLabel);
-    }
-    if (selectAllBtn) {
-      const allActive = selectedIds.size >= list.length;
-      selectAllBtn.textContent = allActive ? 'শুধু ডিফল্ট রাখুন' : 'সবগুলো সিলেক্ট করুন';
-      selectAllBtn.dataset.mode = allActive ? 'reset' : 'all';
+      summaryEl.textContent = `${toBn(stats.selectedCount)}টি নির্বাচিত · ${toBn(stats.downloadedCount)}/${toBn(stats.totalCount)}টি অফলাইনে`;
     }
     if (listEl) {
-      listEl.innerHTML = cardsHtml;
-      wireModalCardEvents(modalBox);
+      listEl.innerHTML = rowsHtml;
+      wireModalCardEvents(modalBox, targetKind);
     }
   }
 
-  function wireModalCardEvents(modalBox) {
+  function wireModalCardEvents(modalBox, kind = activeModalKind) {
+    const isTafsir = kind === 'tafsir';
+
     modalBox.querySelectorAll('[data-ed-toggle]').forEach((btn) => {
       btn.onclick = () => {
         const id = btn.dataset.edToggle;
-        const res = toggleTranslationSelection(id);
-        if (!res.ok && res.reason === 'minimum_one') {
-          toast('অন্তত ১টি বাংলা অনুবাদ নির্বাচিত থাকতে হবে।', 'warning');
+        const res = isTafsir ? toggleTafsirSelection(id) : toggleTranslationSelection(id);
+        if (!res.ok) {
+          toast(isTafsir ? 'অন্তত ১টি বাংলা তাফসীর নির্বাচিত থাকতে হবে।' : 'অন্তত ১টি বাংলা অনুবাদ নির্বাচিত থাকতে হবে।', 'warning');
           return;
         }
-        renderManagerModalBody(modalBox);
-        if (global && global.QuranApp && typeof global.QuranApp.onTranslationsChanged === 'function') {
-          global.QuranApp.onTranslationsChanged(res.selected);
-        }
-      };
-    });
-
-    modalBox.querySelectorAll('[data-ed-batch]').forEach((cb) => {
-      cb.onchange = () => {
-        const id = cb.dataset.edBatch;
-        if (cb.checked) batchQueueSelection.add(id);
-        else batchQueueSelection.delete(id);
-        const bulkBtn = modalBox.querySelector('#ed-bulk-download-btn .ed-bulk-label');
-        if (bulkBtn && activeDownloads.size === 0) {
-          const count = batchQueueSelection.size;
-          bulkBtn.textContent = count > 0
-            ? `নির্বাচিতগুলো ডাউনলোড (${toBn(count)})`
-            : 'সবগুলো একসাথে ডাউনলোড';
+        renderManagerModalBody(modalBox, kind);
+        if (global && global.QuranApp) {
+          if (isTafsir && typeof global.QuranApp.onTafsirsChanged === 'function') {
+            global.QuranApp.onTafsirsChanged(res.selected);
+          } else if (!isTafsir && typeof global.QuranApp.onTranslationsChanged === 'function') {
+            global.QuranApp.onTranslationsChanged(res.selected);
+          }
         }
       };
     });
@@ -1419,6 +1698,13 @@
           const ok = await downloadEditionOffline(id);
           if (ok && ed) {
             toast(`${ed.title_bn} অফলাইনে সংরক্ষিত হয়েছে`, 'success');
+            if (global && global.QuranApp) {
+              if (ed.kind === 'tafsir' && typeof global.QuranApp.onTafsirsChanged === 'function') {
+                global.QuranApp.onTafsirsChanged(getSelectedTafsirIds());
+              } else if (ed.kind !== 'tafsir' && typeof global.QuranApp.onTranslationsChanged === 'function') {
+                global.QuranApp.onTranslationsChanged(getSelectedTranslationIds());
+              }
+            }
           }
         } catch (_err) {
           toast('ডাউনলোড করা যায়নি, ইন্টারনেট সংযোগ যাচাই করুন।', 'error');
@@ -1438,17 +1724,33 @@
         const ed = getEdition(id);
         await deleteEditionOffline(id);
         if (ed) toast(`${ed.title_bn}-এর অফলাইন কপি মুছে ফেলা হয়েছে`, 'info');
+        if (global && global.QuranApp && ed) {
+          if (ed.kind === 'tafsir' && typeof global.QuranApp.onTafsirsChanged === 'function') {
+            global.QuranApp.onTafsirsChanged(getSelectedTafsirIds());
+          } else if (ed.kind !== 'tafsir' && typeof global.QuranApp.onTranslationsChanged === 'function') {
+            global.QuranApp.onTranslationsChanged(getSelectedTranslationIds());
+          }
+        }
       };
     });
   }
 
-  function openManagerModal() {
+  function openManagerModal(kind = 'translation') {
     if (typeof document === 'undefined') return;
-    if (activeModalBackdrop && activeModalBackdrop.isConnected) return;
+    const targetKind = kind === 'tafsir' ? 'tafsir' : 'translation';
+    if (activeModalBackdrop && activeModalBackdrop.isConnected) {
+      if (activeModalKind === targetKind && activeModalBackdrop.classList.contains('visible')) return;
+      activeModalBackdrop.remove();
+      activeModalBackdrop = null;
+      activeModalKind = null;
+    }
+    document.querySelectorAll('.ed-modal-backdrop').forEach((el) => el.remove());
+    activeModalKind = targetKind;
 
     const Icons = (global && global.Icons) || {};
     const backdrop = document.createElement('div');
     backdrop.className = 'ui-modal-backdrop ed-modal-backdrop';
+    backdrop.dataset.edKind = targetKind;
 
     const modalBox = document.createElement('div');
     modalBox.className = 'ed-modal-box';
@@ -1456,27 +1758,19 @@
     modalBox.setAttribute('aria-modal', 'true');
     modalBox.setAttribute('aria-labelledby', 'ed-modal-title');
 
+    const modalTitle = targetKind === 'tafsir' ? 'বাংলা তাফসীর' : 'বাংলা অনুবাদ';
+
     modalBox.innerHTML = `
       <div class="ed-modal-header">
         <div class="ed-modal-title-wrap">
-          <h3 class="ed-modal-title" id="ed-modal-title">বাংলা অনুবাদ ও অফলাইন ম্যানেজার</h3>
+          <h3 class="ed-modal-title" id="ed-modal-title">${modalTitle}</h3>
           <p class="ed-modal-summary tabular-nums" id="ed-modal-summary"></p>
         </div>
         <button type="button" class="ed-modal-close" id="ed-modal-close" aria-label="বন্ধ করুন">
           <span class="icon">${Icons.close || ''}</span>
         </button>
       </div>
-      <div class="ed-modal-toolbar">
-        <button type="button" class="ed-toolbar-btn" id="ed-select-all-btn">সবগুলো সিলেক্ট করুন</button>
-        <button type="button" class="ed-toolbar-btn primary" id="ed-bulk-download-btn">
-          <span class="icon" aria-hidden="true">${Icons.download || ''}</span>
-          <span class="ed-bulk-label">সবগুলো একসাথে ডাউনলোড</span>
-        </button>
-      </div>
       <div class="ed-modal-body" id="ed-list-body"></div>
-      <div class="ed-modal-footer-note">
-        ভবিষ্যতে যেকোনো তাফসিরও এই একই অফলাইন সিস্টেমে যুক্ত করা যাবে।
-      </div>
     `;
 
     backdrop.appendChild(modalBox);
@@ -1488,12 +1782,15 @@
       unsubscribe();
       backdrop.classList.remove('visible');
       document.removeEventListener('keydown', onEsc);
+      if (activeModalBackdrop === backdrop) {
+        activeModalBackdrop = null;
+        activeModalKind = null;
+      }
       setTimeout(() => {
         if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
         if (!document.querySelector('.ui-modal-backdrop.visible') && !document.getElementById('left-sidebar')?.classList.contains('open')) {
           document.body.classList.remove('overlay-open');
         }
-        if (activeModalBackdrop === backdrop) activeModalBackdrop = null;
       }, 180);
     };
 
@@ -1508,50 +1805,18 @@
       if (e.target === backdrop) closeModal();
     };
 
-    const selectAllBtn = modalBox.querySelector('#ed-select-all-btn');
-    if (selectAllBtn) {
-      selectAllBtn.onclick = () => {
-        const mode = selectAllBtn.dataset.mode;
-        const nextIds = mode === 'reset'
-          ? [DEFAULT_TRANSLATION_ID]
-          : getCatalog('translation').map((e) => e.id);
-        const saved = setSelectedTranslationIds(nextIds);
-        renderManagerModalBody(modalBox);
-        if (global && global.QuranApp && typeof global.QuranApp.onTranslationsChanged === 'function') {
-          global.QuranApp.onTranslationsChanged(saved);
-        }
-      };
-    }
-
-    const bulkBtn = modalBox.querySelector('#ed-bulk-download-btn');
-    if (bulkBtn) {
-      bulkBtn.onclick = async () => {
-        const list = getCatalog('translation');
-        const pendingIds = list
-          .filter((ed) => !ed.isBuiltIn && !getEditionDownloadStatus(ed.id).isComplete)
-          .map((ed) => ed.id);
-        const chosenBatch = Array.from(batchQueueSelection).filter((id) => pendingIds.includes(id));
-        const targets = chosenBatch.length > 0 ? chosenBatch : pendingIds;
-        if (targets.length === 0) return;
-
-        const res = await downloadMultipleEditions(targets);
-        batchQueueSelection.clear();
-        if (res.completed > 0 && res.failed === 0) {
-          toast(`${toBn(res.completed)}টি অনুবাদ অফলাইনে ডাউনলোড সম্পন্ন হয়েছে`, 'success');
-        } else if (res.failed > 0) {
-          toast(`${toBn(res.completed)}টি ডাউনলোড হয়েছে, ${toBn(res.failed)}টি ব্যর্থ হয়েছে`, 'warning');
-        }
-      };
-    }
-
     const unsubscribe = onChange(() => {
       if (activeModalBackdrop === backdrop && modalBox.isConnected) {
-        renderManagerModalBody(modalBox);
+        renderManagerModalBody(modalBox, activeModalKind);
       }
     });
 
-    renderManagerModalBody(modalBox);
+    renderManagerModalBody(modalBox, targetKind);
     requestAnimationFrame(() => backdrop.classList.add('visible'));
+  }
+
+  function openTafsirManagerModal() {
+    openManagerModal('tafsir');
   }
 
   // Reconcile metadata on browser boot
@@ -1563,6 +1828,7 @@
     DB_NAME,
     DB_VERSION,
     SELECTION_STORAGE_KEY,
+    TAFSIR_SELECTION_STORAGE_KEY,
     DEFAULT_TRANSLATION_ID,
     TOTAL_QURAN_AYAHS,
     TOTAL_SURAHS,
@@ -1573,6 +1839,10 @@
     registerEdition,
     cleanTranslationText,
     sanitizeTafsirHtml,
+    buildGroupedTafsirSurah,
+    resolveTafsirForAyah,
+    parseQuranComTafsirWithRanges,
+    parseSpa5kTafsirSurahResponse,
     splitFullQuranFlatVersesToSurahs,
     parseQuranComSurahResponse,
     parseAlQuranCloudSurahResponse,
@@ -1582,6 +1852,8 @@
     setSelectedTranslationIds,
     toggleTranslationSelection,
     getSelectedTafsirIds,
+    setSelectedTafsirIds,
+    toggleTafsirSelection,
     loadSurahEdition,
     loadSelectedTranslationsForSurah,
     loadSelectedTafsirsForSurah,
@@ -1594,6 +1866,7 @@
     reconcileIndex,
     onChange,
     syncExternalSummaryUI,
-    openManagerModal
+    openManagerModal,
+    openTafsirManagerModal
   };
 });

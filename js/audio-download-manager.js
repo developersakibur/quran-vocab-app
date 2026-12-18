@@ -838,17 +838,6 @@
           if (removed) deletedUrls.push(candUrl);
         } catch (e) {}
       }
-      try {
-        const keys = await cache.keys();
-        for (let i = 0; i < keys.length; i++) {
-          const req = keys[i];
-          const parsed = parseCacheAudioUrl(req.url);
-          if (!parsed || parsed.type !== 'ayah' || parsed.surah !== sNum) continue;
-          if (keepFormatOnly && parsed.format === keepFormatOnly) continue;
-          await cache.delete(req);
-          deletedUrls.push(req.url);
-        }
-      } catch (e) {}
     } else {
       const sPad = String(sNum).padStart(3, '0');
       const pattern = new RegExp(`/${sPad}_\\d{3}_\\d{3}\\.(?:mp3|opus)(?:$|\\?)`, 'i');
@@ -922,7 +911,7 @@
           let corsSucceeded = false;
           if (!skipCorsPreflight) {
             try {
-              const res = await fetch(targetUrl, { mode: 'cors', signal: attemptController.signal });
+              const res = await fetch(targetUrl, { mode: 'cors', cache: 'no-store', signal: attemptController.signal });
               if (res && res.ok && res.body && typeof res.body.getReader === 'function') {
                 const totalBytes = parseInt(res.headers.get('content-length') || '0', 10) || 0;
                 const reader = res.body.getReader();
@@ -1006,7 +995,7 @@
           }
 
           if (!corsSucceeded) {
-            const fallbackRes = await fetch(targetUrl, { mode: 'no-cors', signal: attemptController.signal });
+            const fallbackRes = await fetch(targetUrl, { mode: 'no-cors', cache: 'no-store', signal: attemptController.signal });
             clearTimeout(stallTimer);
             signal.removeEventListener('abort', onParentAbort);
             if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
@@ -1079,7 +1068,7 @@
 
         try {
           try {
-            const res = await fetch(url, { mode: 'cors', signal: attemptController.signal });
+            const res = await fetch(url, { mode: 'cors', cache: 'no-store', signal: attemptController.signal });
             clearTimeout(timer);
             if (res && (res.status === 404 || res.status === 410)) {
               signal.removeEventListener('abort', onParentAbort);
@@ -1117,7 +1106,7 @@
               signal.removeEventListener('abort', onParentAbort);
               return { ok: false, aborted: true, bytes: 0 };
             }
-            const fallbackRes = await fetch(url, { mode: 'no-cors', signal: attemptController.signal });
+            const fallbackRes = await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: attemptController.signal });
             clearTimeout(timer);
             signal.removeEventListener('abort', onParentAbort);
             if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
@@ -1160,9 +1149,6 @@
     if (navigator.storage && typeof navigator.storage.persist === 'function') {
       try {
         await navigator.storage.persist();
-        if (typeof global.updateStoragePersistenceUI === 'function') {
-          global.updateStoragePersistenceUI();
-        }
       } catch (e) {}
     }
   }
@@ -1224,6 +1210,7 @@
       }
 
       if (task.type === 'ayah') {
+        emitLiveProgress(task.type, task.surah, true);
         const res = await downloadSurahRecitationFile(cache, task.surah, controller.signal, (prog) => {
           if (state.stopped || controller.signal.aborted || activeTasks.get(task.id) !== state) return;
           state.receivedBytes = prog.receivedBytes || 0;
@@ -1646,16 +1633,30 @@
     if ('caches' in global) {
       try {
         const cache = await caches.open(AUDIO_CACHE);
-        const keys = await cache.keys();
-        const targets = keys.filter((req) => {
-          const parsed = parseCacheAudioUrl(req.url);
-          return parsed && parsed.type === type;
-        });
-        const BATCH = 48;
-        for (let i = 0; i < targets.length; i += BATCH) {
-          await Promise.all(targets.slice(i, i + BATCH).map((req) => cache.delete(req)));
+        if (type === 'ayah') {
+          // O(1) direct candidate deletion for 114 Surah files (avoids scanning thousands of word audio keys)
+          const candUrls = [];
+          for (let s = 1; s <= 114; s++) {
+            const pair = getSurahAudioCandidateUrls(s, 'opus');
+            for (let j = 0; j < pair.length; j++) candUrls.push(pair[j]);
+          }
+          const BATCH = 48;
+          for (let i = 0; i < candUrls.length; i += BATCH) {
+            await Promise.all(candUrls.slice(i, i + BATCH).map((u) => cache.delete(u)));
+          }
+          notifyAudioCacheInvalidated(candUrls);
+        } else {
+          const keys = await cache.keys();
+          const targets = keys.filter((req) => {
+            const parsed = parseCacheAudioUrl(req.url);
+            return parsed && parsed.type === 'word';
+          });
+          const BATCH = 48;
+          for (let i = 0; i < targets.length; i += BATCH) {
+            await Promise.all(targets.slice(i, i + BATCH).map((req) => cache.delete(req)));
+          }
+          notifyAudioCacheInvalidated(targets.map((req) => req.url));
         }
-        notifyAudioCacheInvalidated(targets.map((req) => req.url));
       } catch (e) {
         console.warn('[AudioDownloadManager] Bulk delete warning:', e);
       }
@@ -1826,6 +1827,10 @@
 
     if (rowState.status === 'downloading') {
       if (type === 'ayah') {
+        if (rowState.totalBytes === 0 && rowState.percent === 0) {
+          const est = formatAudioBytesBn(estimateSurahFallbackBytes(surahMeta), true);
+          return `<span class="dl-meta-downloading tabular-nums">ডাউনলোড হচ্ছে… (~${est})</span>`;
+        }
         const sizePart =
           rowState.totalBytes > 0
             ? ` · ${formatAudioBytesBn(rowState.bytes, true)} / ${formatAudioBytesBn(rowState.totalBytes, true)}`
@@ -2097,11 +2102,18 @@
 
         const sumPct = activeList.reduce((acc, a) => acc + Math.max(0, Math.min(100, a.percent || 0)), 0);
         const pVal = Math.max(0, Math.min(100, Math.round(sumPct / activeList.length)));
-        if (pct) pct.textContent = `${toBn(pVal)}%`;
-        if (fill) fill.style.width = `${pVal}%`;
+        const hasOpaqueUnknown = pVal === 0 && activeList.every((a) => a.task.type === 'ayah' && !a.totalBytes);
+        if (pct) pct.textContent = hasOpaqueUnknown ? 'চলছে…' : `${toBn(pVal)}%`;
+        if (fill) {
+          fill.classList.toggle('is-indeterminate', hasOpaqueUnknown);
+          fill.style.width = hasOpaqueUnknown ? '35%' : `${pVal}%`;
+        }
       } else {
         wrap.style.display = 'none';
-        if (fill) fill.style.width = '0%';
+        if (fill) {
+          fill.classList.remove('is-indeterminate');
+          fill.style.width = '0%';
+        }
       }
     }
   }

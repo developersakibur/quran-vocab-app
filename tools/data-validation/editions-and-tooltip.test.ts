@@ -9,6 +9,7 @@ const ROOT = process.cwd();
 
 const QuranEditions = require(path.join(ROOT, 'js/quran-editions.js'));
 const ReadingLayout = require(path.join(ROOT, 'js/reading-layout.js'));
+const TafsirReader = require(path.join(ROOT, 'js/tafsir-reader.js'));
 
 function setupMockLocalStorage() {
   const store = new Map<string, string>();
@@ -24,7 +25,7 @@ function setupMockLocalStorage() {
   return store;
 }
 
-test('QuranEditions catalog includes all 7 Bengali translations and supports registering future tafsirs', () => {
+test('QuranEditions catalog includes all 7 Bengali translations and 5 Bengali tafsirs, plus dynamic registration', () => {
   const translations = QuranEditions.getCatalog('translation');
   assert.equal(translations.length, 7);
 
@@ -44,8 +45,27 @@ test('QuranEditions catalog includes all 7 Bengali translations and supports reg
     assert.ok(QuranEditions.PROVIDERS[ed.provider], `Missing provider adapter ${ed.provider}`);
   }
 
-  // Extensibility check: future tafsir adapter exists and registers cleanly without mutating translations
+  const tafsirs = QuranEditions.getCatalog('tafsir');
+  assert.equal(tafsirs.length, 5);
+  assert.deepEqual(
+    tafsirs.map((e: { id: string }) => e.id),
+    [
+      'bn_tafsir_kaseer',
+      'bn_tafsir_fathul',
+      'bn_tafsir_ahsanul',
+      'bn_tafsir_zakaria',
+      'bn_tafsir_mokhtasar',
+    ]
+  );
+
+  for (const ed of tafsirs) {
+    assert.ok(ed.title_bn && ed.sourceName && ed.sourceUrl && ed.provider);
+    assert.ok(QuranEditions.PROVIDERS[ed.provider], `Missing tafsir provider ${ed.provider}`);
+  }
+
+  // Extensibility check: registering an extra tafsir keeps translations at 7
   assert.ok(QuranEditions.PROVIDERS['quran-com-tafsir']);
+  assert.ok(QuranEditions.PROVIDERS['spa5k-tafsir']);
   assert.ok(QuranEditions.PROVIDERS['local-json']);
 
   const tafsir = QuranEditions.registerEdition({
@@ -170,3 +190,122 @@ test('computeTooltipPosition keeps arrow strictly inside flat border bounds on e
   assert.ok(wideRight.arrowLeft >= 16);
   assert.ok(wideRight.arrowLeft <= 230 - 16);
 });
+
+test('parseQuranComTafsirWithRanges & parseSpa5kTafsirSurahResponse handle grouped ranges and sanitize HTML', () => {
+  // 1. Quran.com Fathul Majid pattern: preceding empty ayahs belong to the upcoming grouped commentary
+  const qcomGrouped = QuranEditions.parseQuranComTafsirWithRanges({
+    tafsirs: [
+      { verse_key: '2:1', text: '<p>আলিফ-লাম-মীম।</p>' },
+      { verse_key: '2:2', text: '<p>এ সেই কিতাব।</p>' },
+      { verse_key: '2:3', text: '' },
+      { verse_key: '2:4', text: '' },
+      { verse_key: '2:5', text: '<p>৩-৫ নং আয়াতের তাফসীর।</p><p>দ্বিতীয় অনুচ্ছেদ।</p>' },
+      { verse_key: '2:6', text: '' }, // trailing empty fallback attaches to 3-6 or previous
+    ]
+  });
+
+  const a1 = QuranEditions.resolveTafsirForAyah(qcomGrouped, 1);
+  assert.equal(a1?.isGrouped, false);
+  assert.equal(a1?.text, 'আলিফ-লাম-মীম।');
+
+  const a4 = QuranEditions.resolveTafsirForAyah(qcomGrouped, 4);
+  assert.equal(a4?.isGrouped, true);
+  assert.equal(a4?.fromAyah, 3);
+  assert.equal(a4?.toAyah, 6);
+  assert.ok(a4?.text.includes('৩-৫ নং আয়াতের তাফসীর।'));
+
+  // 2. Clean 3-5 boundary when next ayah has its own text
+  const qcomExact = QuranEditions.parseQuranComTafsirWithRanges({
+    tafsirs: [
+      { verse_key: '2:3', text: '' },
+      { verse_key: '2:4', text: '' },
+      { verse_key: '2:5', text: '<p>সম্মিলিত ব্যাখ্যা</p>' },
+      { verse_key: '2:6', text: '<p>পরবর্তী একক আয়াত</p>' },
+    ]
+  });
+  const exact4 = QuranEditions.resolveTafsirForAyah(qcomExact, 4);
+  assert.equal(exact4?.isGrouped, true);
+  assert.equal(exact4?.fromAyah, 3);
+  assert.equal(exact4?.toAyah, 5);
+  const exact6 = QuranEditions.resolveTafsirForAyah(qcomExact, 6);
+  assert.equal(exact6?.isGrouped, false);
+  assert.equal(exact6?.fromAyah, 6);
+
+  // 3. spa5k consecutive identical texts (Ibn Kathir style) & XSS sanitization
+  const spa5kParsed = QuranEditions.parseSpa5kTafsirSurahResponse([
+    { surah: 2, ayah: 8, text: '<p>মুনাফিকদের বর্ণনা</p><script>evil()</script>' },
+    { surah: 2, ayah: 9, text: '<p>মুনাফিকদের বর্ণনা</p>' },
+    { surah: 2, ayah: 10, text: '<p>তাদের অন্তরে ব্যাধি রয়েছে।</p>' }
+  ]);
+  const s8 = QuranEditions.resolveTafsirForAyah(spa5kParsed, 8);
+  const s9 = QuranEditions.resolveTafsirForAyah(spa5kParsed, 9);
+  assert.equal(s8?.isGrouped, true);
+  assert.equal(s8?.fromAyah, 8);
+  assert.equal(s8?.toAyah, 9);
+  assert.equal(s9?.fromAyah, 8);
+  assert.equal(s8?.text.includes('<script>'), false);
+  assert.equal(QuranEditions.resolveTafsirForAyah(spa5kParsed, 10)?.isGrouped, false);
+});
+
+test('QuranEditions Tafsir selection defaults to all 5 verified tafsirs and enforces minimum 1', () => {
+  setupMockLocalStorage();
+
+  const defaults = QuranEditions.getSelectedTafsirIds();
+  assert.deepEqual(defaults, [
+    'bn_tafsir_kaseer',
+    'bn_tafsir_fathul',
+    'bn_tafsir_ahsanul',
+    'bn_tafsir_zakaria',
+    'bn_tafsir_mokhtasar',
+  ]);
+
+  // Remove down to 1, then ensure removing last fails with minimum_one
+  QuranEditions.setSelectedTafsirIds(['bn_tafsir_fathul']);
+  assert.deepEqual(QuranEditions.getSelectedTafsirIds(), ['bn_tafsir_fathul']);
+
+  const minErr = QuranEditions.toggleTafsirSelection('bn_tafsir_fathul');
+  assert.equal(minErr.ok, false);
+  assert.equal(minErr.reason, 'minimum_one_tafsir');
+
+  // Toggle another on -> both stored in catalog order
+  const added = QuranEditions.toggleTafsirSelection('bn_tafsir_kaseer');
+  assert.equal(added.ok, true);
+  assert.deepEqual(added.selected, ['bn_tafsir_kaseer', 'bn_tafsir_fathul']);
+});
+
+test('TafsirReader navigates accurately across Surah boundaries and escapes prose safely', () => {
+  const surahsMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/surahs-meta.json'), 'utf8'));
+
+  // Very first ayah of Quran (1:1)
+  const first = TafsirReader.getAdjacentAyahRef(1, 1, surahsMeta);
+  assert.equal(first.prev, null);
+  assert.deepEqual(first.next, { surah: 1, ayah: 2 });
+
+  // End of Al-Fatihah (1:7) -> next jumps to 2:1
+  const endFatihah = TafsirReader.getAdjacentAyahRef(1, 7, surahsMeta);
+  assert.deepEqual(endFatihah.prev, { surah: 1, ayah: 6 });
+  assert.deepEqual(endFatihah.next, { surah: 2, ayah: 1 });
+
+  // Start of Al-Baqarah (2:1) -> prev jumps back to 1:7
+  const startBaqarah = TafsirReader.getAdjacentAyahRef(2, 1, surahsMeta);
+  assert.deepEqual(startBaqarah.prev, { surah: 1, ayah: 7 });
+  assert.deepEqual(startBaqarah.next, { surah: 2, ayah: 2 });
+
+  // Very last ayah of Quran (114:6)
+  const last = TafsirReader.getAdjacentAyahRef(114, 6, surahsMeta);
+  assert.deepEqual(last.prev, { surah: 114, ayah: 5 });
+  assert.equal(last.next, null);
+
+  // Grouped notice text
+  assert.equal(
+    TafsirReader.resolveGroupBannerText({ isGrouped: true, fromAyah: 3, toAyah: 5 }),
+    'এই ব্যাখ্যাটি আয়াত ৩–৫ পর্যন্ত সম্মিলিত তাফসীর'
+  );
+  assert.equal(TafsirReader.resolveGroupBannerText({ isGrouped: false, fromAyah: 1, toAyah: 1 }), '');
+
+  // Safe paragraph HTML formatting
+  const safeHtml = TafsirReader.formatTafsirParagraphsHtml('<img src=x onerror=alert(1)>\n\nদ্বিতীয় অনুচ্ছেদ');
+  assert.ok(safeHtml.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(safeHtml.includes('<p class="tafsir-para">দ্বিতীয় অনুচ্ছেদ</p>'));
+});
+

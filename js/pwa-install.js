@@ -35,7 +35,7 @@
     if (deferredPrompt) {
       btn.style.display = 'flex';
       if (labelEl) labelEl.textContent = 'অ্যাপ ইনস্টল করুন';
-      if (subEl) subEl.textContent = 'অফলাইনে দ্রুত ওপেন করতে হোম স্ক্রিনে রাখুন';
+      if (subEl) subEl.textContent = 'হোম স্ক্রিনে ইনস্টল করুন';
       if (badgeEl) badgeEl.textContent = 'ইনস্টল';
       return;
     }
@@ -43,7 +43,7 @@
     if (isIOS) {
       btn.style.display = 'flex';
       if (labelEl) labelEl.textContent = 'হোম স্ক্রিনে যোগ করুন';
-      if (subEl) subEl.textContent = 'iPhone/iPad-এ অ্যাপ হিসেবে ব্যবহার করুন';
+      if (subEl) subEl.textContent = 'iOS অ্যাপ হিসেবে ব্যবহার করুন';
       if (badgeEl) badgeEl.textContent = 'iOS';
       return;
     }

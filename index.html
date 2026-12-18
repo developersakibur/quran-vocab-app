@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=66">
+  <link rel="stylesheet" href="css/style.css?v=67">
 </head>
 <body>
 
@@ -252,40 +252,45 @@
       <!-- Offline & Download Section -->
       <div class="sidebar-section-label">অফলাইন ডাউনলোড</div>
       <div class="sidebar-menu-list">
-        <button type="button" class="sidebar-menu-item highlight-offline" id="sidebar-offline-data-btn">
-          <span class="sidebar-item-icon" id="sidebar-icon-database"></span>
-          <span class="sidebar-item-text">
-            <strong>সব ডাটা ডাউনলোড</strong>
-            <small id="sidebar-offline-data-status">১১৪ সূরার শব্দ, অর্থ ও ব্যাকরণ</small>
-          </span>
-          <span class="sidebar-badge" id="sidebar-offline-data-badge">ডাউনলোড</span>
+        <button type="button" class="sidebar-menu-item highlight-offline sidebar-menu-item--progress" id="sidebar-offline-data-btn">
+          <div class="sidebar-menu-row-top">
+            <span class="sidebar-item-icon" id="sidebar-icon-database"></span>
+            <span class="sidebar-item-text">
+              <strong>সব ডাটা ডাউনলোড</strong>
+              <small id="sidebar-offline-data-status">১১৪ সূরার শব্দ ও অর্থ</small>
+            </span>
+            <span class="sidebar-badge" id="sidebar-offline-data-badge">ডাউনলোড</span>
+          </div>
+          <div class="sidebar-inline-progress" id="sidebar-dl-progress-box" style="display:none">
+            <div class="download-progress-track">
+              <div class="download-progress-fill" id="sidebar-dl-progress-fill" style="width:0%"></div>
+            </div>
+          </div>
         </button>
-
-        <!-- Inline Progress Bar for Bulk Offline Data Download inside Sidebar -->
-        <div class="sidebar-dl-progress-box" id="sidebar-dl-progress-box" style="display:none">
-          <div class="sidebar-dl-progress-top">
-            <span id="sidebar-dl-progress-label">ডাউনলোড হচ্ছে…</span>
-            <strong id="sidebar-dl-progress-pct">০%</strong>
-          </div>
-          <div class="download-progress-track">
-            <div class="download-progress-fill" id="sidebar-dl-progress-fill" style="width:0%"></div>
-          </div>
-        </div>
 
         <button type="button" class="sidebar-menu-item highlight-offline" id="sidebar-translations-download-btn">
           <span class="sidebar-item-icon" id="sidebar-icon-translations-dl"></span>
           <span class="sidebar-item-text">
             <strong>বাংলা অনুবাদ ডাউনলোড</strong>
-            <small id="sidebar-translations-dl-status">১/৭টি অফলাইনে আছে • একসাথে নামান</small>
+            <small id="sidebar-translations-dl-status">১/৭টি অফলাইনে আছে</small>
           </span>
           <span class="sidebar-badge" id="sidebar-translations-dl-badge">ম্যানেজ</span>
+        </button>
+
+        <button type="button" class="sidebar-menu-item highlight-offline" id="sidebar-tafsirs-download-btn">
+          <span class="sidebar-item-icon" id="sidebar-icon-tafsirs-dl"></span>
+          <span class="sidebar-item-text">
+            <strong>বাংলা তাফসীর ডাউনলোড</strong>
+            <small id="sidebar-tafsirs-dl-status">০/৫টি অফলাইনে আছে</small>
+          </span>
+          <span class="sidebar-badge" id="sidebar-tafsirs-dl-badge">ম্যানেজ</span>
         </button>
 
         <button type="button" class="sidebar-menu-item" id="menu-download-btn" data-nav="downloads">
           <span class="sidebar-item-icon" id="icon-download-menu"></span>
           <span class="sidebar-item-text">
             <strong>অডিও ম্যানেজার</strong>
-            <small>সূরা তিলাওয়াত ও শব্দের অডিও</small>
+            <small>সূরা ও শব্দের অফলাইন অডিও</small>
           </span>
         </button>
       </div>
@@ -297,7 +302,7 @@
           <span class="sidebar-item-icon" id="sidebar-icon-install"></span>
           <span class="sidebar-item-text">
             <strong id="sidebar-install-label">অ্যাপ ইনস্টল করুন</strong>
-            <small id="sidebar-install-sub">অফলাইনে দ্রুত ওপেন করতে হোম স্ক্রিনে রাখুন</small>
+            <small id="sidebar-install-sub">হোম স্ক্রিনে ইনস্টল করুন</small>
           </span>
           <span class="sidebar-badge" id="sidebar-install-badge">ইনস্টল</span>
         </button>
@@ -306,7 +311,7 @@
           <span class="sidebar-item-icon" id="sidebar-icon-shield"></span>
           <span class="sidebar-item-text">
             <strong>স্থায়ী মেমোরি সুরক্ষা</strong>
-            <small id="sidebar-persist-sub">ক্যাশ ক্লিয়ার থেকে অফলাইন ডাটা রক্ষা করুন</small>
+            <small id="sidebar-persist-sub">অফলাইন ডাটা সুরক্ষিত রাখুন</small>
           </span>
         </button>
       </div>
@@ -428,6 +433,13 @@
        ============================================================ -->
   <main class="app-view" id="view-word">
     <div class="word-detail-container" id="word-detail-container"></div>
+  </main>
+
+  <!-- ============================================================
+       VIEW 3B: SINGLE-PAGE AYAH TAFSIR READER (তাফসীর বিস্তারিত পেজ)
+       ============================================================ -->
+  <main class="app-view" id="view-tafsir">
+    <div class="tafsir-page-container" id="tafsir-page-container"></div>
   </main>
 
   <!-- ============================================================
@@ -604,7 +616,7 @@
   <script src="js/font-settings.js?v=35"></script>
   <script src="js/sound-effects.js?v=35"></script>
   <script src="js/download-header-helper.js?v=35"></script>
-  <script src="js/pwa-install.js?v=55"></script>
+  <script src="js/pwa-install.js?v=67"></script>
   <script src="js/config.js?v=35"></script>
   <script src="js/data/surahs-meta-data.js?v=41"></script>
   <script src="js/smart-flashcard-engine.js?v=44"></script>
@@ -614,16 +626,16 @@
   <script src="js/progress-chart.js?v=44"></script>
   <script src="js/mcq-frequency-groups.js?v=47"></script>
   <script src="js/ayah-quiz-roadmap.js?v=45"></script>
-  <script src="js/audio-download-manager.js?v=63"></script>
+  <script src="js/audio-download-manager.js?v=67"></script>
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
   <script charset="UTF-8" src="js/tajweed-engine.js?v=64"></script>
-  <script charset="UTF-8" src="js/ayah-share-card.js?v=58"></script>
-  <script charset="UTF-8" src="js/topics-view.js?v=66"></script>
+  <script charset="UTF-8" src="js/topics-view.js?v=68"></script>
   <script charset="UTF-8" src="js/bookmark-folders.js?v=58"></script>
   <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
   <script charset="UTF-8" src="js/reading-layout.js?v=66"></script>
-  <script charset="UTF-8" src="js/quran-editions.js?v=66"></script>
-  <script charset="UTF-8" src="js/app.js?v=66"></script>
+  <script charset="UTF-8" src="js/quran-editions.js?v=68"></script>
+  <script charset="UTF-8" src="js/tafsir-reader.js?v=68"></script>
+  <script charset="UTF-8" src="js/app.js?v=68"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)
@@ -654,6 +666,7 @@
     setIcon('sidebar-icon-account-nav', Icons.user);
     setIcon('sidebar-icon-database', Icons.database);
     setIcon('sidebar-icon-translations-dl', Icons.book);
+    setIcon('sidebar-icon-tafsirs-dl', Icons.layers || Icons.book);
     setIcon('icon-download-menu', Icons.download);
     setIcon('sidebar-icon-install', Icons.download);
     setIcon('sidebar-icon-shield', Icons.shieldCheck);
@@ -798,13 +811,22 @@
     const openTranslationsManager = () => {
       closeSidebar();
       if (window.QuranEditions && typeof window.QuranEditions.openManagerModal === 'function') {
-        window.QuranEditions.openManagerModal();
+        window.QuranEditions.openManagerModal('translation');
       }
     };
     const sidebarOpenTranslationsBtn = document.getElementById('sidebar-open-translations-btn');
     if (sidebarOpenTranslationsBtn) sidebarOpenTranslationsBtn.onclick = openTranslationsManager;
     const sidebarTranslationsDlBtn = document.getElementById('sidebar-translations-download-btn');
     if (sidebarTranslationsDlBtn) sidebarTranslationsDlBtn.onclick = openTranslationsManager;
+
+    const openTafsirsManager = () => {
+      closeSidebar();
+      if (window.QuranEditions && typeof window.QuranEditions.openTafsirManagerModal === 'function') {
+        window.QuranEditions.openTafsirManagerModal();
+      }
+    };
+    const sidebarTafsirsDlBtn = document.getElementById('sidebar-tafsirs-download-btn');
+    if (sidebarTafsirsDlBtn) sidebarTafsirsDlBtn.onclick = openTafsirsManager;
 
     // Sidebar Persistent Storage Button
     const sidebarPersistBtn = document.getElementById('sidebar-persist-btn');
@@ -819,12 +841,12 @@
               ? await navigator.storage.persisted().catch(() => false)
               : false;
             if (alreadyPersisted) {
-              await updateStoragePersistenceUI();
+              await updateStoragePersistenceUI(true);
               UIOverlay.toast({ message: 'স্থায়ী মেমোরি সুরক্ষা ইতিমধ্যেই সক্রিয় আছে', type: 'info' });
               return;
             }
             const granted = await navigator.storage.persist();
-            await updateStoragePersistenceUI();
+            await updateStoragePersistenceUI(true);
             if (granted) {
               UIOverlay.toast({ message: 'স্থায়ী মেমোরি সুরক্ষা সফলভাবে চালু হয়েছে', type: 'success' });
             } else {
@@ -851,14 +873,14 @@
         const sidebarBadge = document.getElementById('sidebar-offline-data-badge');
 
         if (st.isComplete) {
-          if (sidebarStatus) sidebarStatus.textContent = `আলহামদুলিল্লাহ! ১১৪টি সূরার সম্পূর্ণ ডাটা অফলাইনে সংরক্ষিত আছে`;
+          if (sidebarStatus) sidebarStatus.textContent = '১১৪টি সূরা সংরক্ষিত আছে';
           if (sidebarBadge) {
             sidebarBadge.textContent = 'সংরক্ষিত';
             sidebarBadge.classList.add('done');
           }
         } else {
           if (sidebarStatus) {
-            sidebarStatus.textContent = `${toBn(st.loadedSurahsCount)}/${toBn(st.totalSurahs)}টি সূরা অফলাইনে আছে • সব সূরা এক ক্লিকে নামান`;
+            sidebarStatus.textContent = `${toBn(st.loadedSurahsCount)}/${toBn(st.totalSurahs)}টি সূরা অফলাইনে আছে`;
           }
           if (sidebarBadge) {
             sidebarBadge.textContent = 'ডাউনলোড';
@@ -877,18 +899,17 @@
 
       isBulkDataDownloading = true;
       const sidebarBox = document.getElementById('sidebar-dl-progress-box');
-      const sidebarLabel = document.getElementById('sidebar-dl-progress-label');
-      const sidebarPct = document.getElementById('sidebar-dl-progress-pct');
+      const sidebarStatus = document.getElementById('sidebar-offline-data-status');
       const sidebarFill = document.getElementById('sidebar-dl-progress-fill');
       const sidebarBadge = document.getElementById('sidebar-offline-data-badge');
 
       if (sidebarBox) sidebarBox.style.display = 'block';
+      if (sidebarFill) sidebarFill.style.width = '4%';
 
       try {
         await window.QuranDB.downloadAllOfflineData((prog) => {
           const pctBn = `${toBn(prog.percent)}%`;
-          if (sidebarLabel) sidebarLabel.textContent = `${prog.surahName} (${toBn(prog.done)}/${toBn(prog.total)})`;
-          if (sidebarPct) sidebarPct.textContent = pctBn;
+          if (sidebarStatus) sidebarStatus.textContent = `${prog.surahName} (${toBn(prog.done)}/${toBn(prog.total)})`;
           if (sidebarFill) sidebarFill.style.width = `${prog.percent}%`;
           if (sidebarBadge) sidebarBadge.textContent = pctBn;
         });
@@ -907,9 +928,10 @@
         isBulkDataDownloading = false;
         setTimeout(() => {
           if (sidebarBox) sidebarBox.style.display = 'none';
+          if (sidebarFill) sidebarFill.style.width = '0%';
         }, 1200);
         await refreshOfflineDataStatusUI();
-        await updateStoragePersistenceUI();
+        await updateStoragePersistenceUI(false);
       }
     }
 
@@ -983,8 +1005,8 @@
       };
     }
 
-    // Sidebar storage persistence indicator (fast local manifest + async verification)
-    async function updateStoragePersistenceUI() {
+    // Sidebar storage persistence indicator (fast local manifest; only deep scan on explicit user tap)
+    async function updateStoragePersistenceUI(deepScan = false) {
       const sidebarPersistSub = document.getElementById('sidebar-persist-sub');
       if (!sidebarPersistSub) return;
 
@@ -993,7 +1015,7 @@
         const snap = window.AudioDownloadManager.getSnapshot();
         usageBytes = (snap && snap.overview && snap.overview.totalAudioBytes) || 0;
       }
-      if (usageBytes === 0 && window.QuranDB && typeof window.QuranDB.getAppStorageUsageBytes === 'function') {
+      if (deepScan && usageBytes === 0 && window.QuranDB && typeof window.QuranDB.getAppStorageUsageBytes === 'function') {
         try {
           const measured = await window.QuranDB.getAppStorageUsageBytes();
           if (typeof measured === 'number' && !Number.isNaN(measured)) {
@@ -1011,11 +1033,11 @@
 
       const usageStr =
         usageBytes > 0 && window.AudioDownloadCore
-          ? ` • ${window.AudioDownloadCore.formatAudioBytesBn(usageBytes, false)}`
+          ? ` · ${window.AudioDownloadCore.formatAudioBytesBn(usageBytes, false)}`
           : '';
       sidebarPersistSub.textContent = isPersisted
-        ? `স্থায়ী সুরক্ষা সক্রিয় আছে${usageStr}`
-        : `ক্যাশ ক্লিয়ার থেকে অফলাইন ডাটা রক্ষা করুন${usageStr}`;
+        ? `স্থায়ী সুরক্ষা সক্রিয়${usageStr}`
+        : `অফলাইন ডাটা সুরক্ষিত রাখুন${usageStr}`;
     }
     window.updateStoragePersistenceUI = updateStoragePersistenceUI;
 
