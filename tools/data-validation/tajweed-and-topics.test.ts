@@ -232,42 +232,75 @@ test('TajweedEngine persists enabled state across localStorage reads', () => {
   assert.equal(TajweedEngine.isEnabled(), false);
 });
 
-test('CSS --bangla-scale applies only to word/surah meaning elements and preview, not system-wide UI', () => {
-  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+function collectSelectorsUsingVar(css: string, varName: string): string[] {
   const lines = css.split('\n');
-  const selectorsUsingScale: string[] = [];
+  const selectors: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i].includes('--bangla-scale')) {
-      // Walk backward to nearest CSS selector line ending with '{'
-      let sel = '';
-      for (let j = i; j >= Math.max(0, i - 15); j--) {
-        if (lines[j].includes('{')) {
-          sel = lines[j].trim();
-          break;
-        }
+    if (!lines[i].includes(varName)) continue;
+    let openIdx = -1;
+    for (let j = i; j >= Math.max(0, i - 15); j--) {
+      if (lines[j].includes('{')) {
+        openIdx = j;
+        break;
       }
-      selectorsUsingScale.push(sel);
     }
+    if (openIdx === -1) {
+      selectors.push('');
+      continue;
+    }
+    const selParts: string[] = [];
+    for (let k = openIdx; k >= Math.max(0, openIdx - 6); k--) {
+      const trimmed = lines[k].trim();
+      if (!trimmed || trimmed === '}' || trimmed.startsWith('/*')) break;
+      selParts.unshift(trimmed);
+      if (!trimmed.endsWith(',') && k < openIdx && !lines[k + 1].trim().startsWith(',')) {
+        // Keep walking only if the previous line ended with a comma
+        if (k === 0 || !lines[k - 1].trim().endsWith(',')) break;
+      }
+    }
+    selectors.push(selParts.join(' '));
   }
 
-  const allowedFragments = [
-    '.word-token-bn',
-    '.ayah-translation-box',
-    '.word-hero-bn',
-    '.ayah-highlight-bn',
-    '.concordance-table td.col-meaning',
-    '.sidebar-font-preview-bn',
-    '.word-meaning-tooltip',
-  ];
+  return selectors;
+}
 
-  assert.ok(selectorsUsingScale.length >= 6, 'Expected meaning selectors to use --bangla-scale');
-  for (const sel of selectorsUsingScale) {
-    assert.ok(
-      allowedFragments.some((frag) => sel.includes(frag)),
-      `Unexpected UI selector scaling with --bangla-scale: ${sel}`
-    );
+test('CSS --arabic-scale applies strictly inside Surah view (#view-ayahs) and sidebar preview', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const selectors = collectSelectorsUsingVar(css, '--arabic-scale');
+
+  const allowedExact = new Set([
+    '#view-ayahs .word-token-ar {',
+    '#view-ayahs.reading-layout-normal .word-token-ar {',
+    '.sidebar-font-preview-ar {',
+  ]);
+
+  assert.equal(
+    selectors.length,
+    allowedExact.size,
+    `Expected exactly ${allowedExact.size} --arabic-scale rules, got ${selectors.length}: ${selectors.join(' | ')}`
+  );
+  for (const sel of selectors) {
+    assert.ok(allowedExact.has(sel), `Unexpected selector scaling with --arabic-scale: ${sel}`);
   }
 });
 
+test('CSS --bangla-scale applies strictly to Surah view (#view-ayahs), Tafsir single page (#view-tafsir), tooltip, and sidebar preview', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const selectors = collectSelectorsUsingVar(css, '--bangla-scale');
 
+  const allowedExact = new Set([
+    '#view-ayahs .word-token-bn {',
+    '#view-ayahs .ayah-translation-box, #view-tafsir .ayah-translation-box {',
+    '.sidebar-font-preview-bn {',
+    '.word-meaning-tooltip {',
+    '#view-ayahs .ayah-translation-box-text, #view-tafsir .ayah-translation-box-text {',
+    '#view-ayahs .ayah-translation-box .ayah-trans-missing, #view-tafsir .ayah-translation-box .ayah-trans-missing {',
+    '.tafsir-acc-prose {',
+  ]);
+
+  assert.ok(selectors.length >= allowedExact.size, 'Expected all scoped --bangla-scale rules to be present');
+  for (const sel of selectors) {
+    assert.ok(allowedExact.has(sel), `Unexpected selector scaling with --bangla-scale: ${sel}`);
+  }
+});

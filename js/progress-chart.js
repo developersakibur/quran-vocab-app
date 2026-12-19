@@ -202,53 +202,42 @@
 
     // Build Component Shell
     mountElement.innerHTML = `
-      <div class="progress-chart-card">
-        <div class="chart-header">
+      <div class="progress-chart-card acct-panel-card">
+        <div class="chart-header acct-chart-head">
           <div class="chart-title-area">
-            <div class="chart-eyebrow">
-              <span class="icon">${Icons.target}</span>
-              <span>দৈনিক শব্দ শেখার ফ্রিকোয়েন্সি</span>
-            </div>
-            <h3 class="chart-main-title">গত ${toBnDigits(currentDays)} দিনের অগ্রগতি চার্ট</h3>
+            <h3 class="chart-main-title">গত ${toBnDigits(currentDays)} দিনের অগ্রগতি</h3>
           </div>
 
-          <div class="chart-controls">
-            <!-- View Mode Toggle -->
+          <div class="chart-controls acct-chart-controls">
             <div class="chart-pill-group" id="chart-type-toggle">
-              <button type="button" class="chart-pill-btn ${chartType === 'bar' ? 'active' : ''}" data-type="bar" title="বার চার্ট">
-                বার
-              </button>
-              <button type="button" class="chart-pill-btn ${chartType === 'curve' ? 'active' : ''}" data-type="curve" title="ট্রেন্ড কার্ভ">
-                কার্ভ
-              </button>
+              <button type="button" class="chart-pill-btn ${chartType === 'bar' ? 'active' : ''}" data-type="bar" title="বার চার্ট">বার</button>
+              <button type="button" class="chart-pill-btn ${chartType === 'curve' ? 'active' : ''}" data-type="curve" title="ট্রেন্ড কার্ভ">কার্ভ</button>
             </div>
 
-            <!-- Timeframe Filter -->
             <div class="chart-pill-group" id="chart-time-filter">
-              <button type="button" class="chart-pill-btn ${currentDays === 7 ? 'active' : ''}" data-days="7">৭ দিন</button>
-              <button type="button" class="chart-pill-btn ${currentDays === 14 ? 'active' : ''}" data-days="14">১৪ দিন</button>
-              <button type="button" class="chart-pill-btn ${currentDays === 30 ? 'active' : ''}" data-days="30">৩০ দিন</button>
+              <button type="button" class="chart-pill-btn ${currentDays === 7 ? 'active' : ''}" data-days="7">৭ দি</button>
+              <button type="button" class="chart-pill-btn ${currentDays === 14 ? 'active' : ''}" data-days="14">১৪ দি</button>
+              <button type="button" class="chart-pill-btn ${currentDays === 30 ? 'active' : ''}" data-days="30">৩০ দি</button>
             </div>
           </div>
         </div>
 
-        <!-- Metric Summary Chips -->
-        <div class="chart-metrics-row">
+        <div class="chart-metrics-row acct-hairline-metrics">
           <div class="chart-metric-item">
-            <span class="chart-metric-label">মোট শেখা</span>
-            <span class="chart-metric-val">${toBnDigits(data.totalWordsLearned)} <small>শব্দ</small></span>
+            <span class="chart-metric-val tabular-nums">${toBnDigits(data.totalWordsLearned)}</span>
+            <span class="chart-metric-label">মোট শব্দ</span>
           </div>
           <div class="chart-metric-item">
+            <span class="chart-metric-val tabular-nums">${toBnDigits(data.dailyAverage)}</span>
             <span class="chart-metric-label">দৈনিক গড়</span>
-            <span class="chart-metric-val">${toBnDigits(data.dailyAverage)} <small>/দিন</small></span>
           </div>
           <div class="chart-metric-item">
+            <span class="chart-metric-val tabular-nums">${data.peakDay ? toBnDigits(data.peakDay.count) : '—'}</span>
             <span class="chart-metric-label">সেরা দিন</span>
-            <span class="chart-metric-val">${data.peakDay ? `${toBnDigits(data.peakDay.count)} <small>শব্দ</small>` : '—'}</span>
           </div>
           <div class="chart-metric-item">
+            <span class="chart-metric-val tabular-nums">${toBnDigits(data.activeDaysCount)}/${toBnDigits(currentDays)}</span>
             <span class="chart-metric-label">সক্রিয় দিন</span>
-            <span class="chart-metric-val">${toBnDigits(data.activeDaysCount)} <small>/${toBnDigits(currentDays)} দিন</small></span>
           </div>
         </div>
 

@@ -188,6 +188,14 @@
     return fmt === 'opus' ? 1450000 : 2400000;
   }
 
+  function computeStreamPercent(receivedBytes, totalBytes) {
+    const rec = Number(receivedBytes);
+    const tot = Number(totalBytes);
+    if (!Number.isFinite(tot) || tot <= 0) return 0;
+    if (!Number.isFinite(rec) || rec <= 0) return 0;
+    return Math.min(99, Math.round((rec / tot) * 100));
+  }
+
   function formatAudioBytesBn(bytes, compact) {
     const safe = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
     if (safe === 0) {
@@ -558,6 +566,7 @@
   let isReconciling = false;
   let manifestSaveTimer = null;
   let lastLiveRenderTs = 0;
+  const lastRowRenderTs = new Map();
   let domInitialized = false;
 
   function loadManifestFromStorage() {
@@ -898,7 +907,6 @@
       const targetParsed = parseCacheAudioUrl(targetUrl);
       const targetFormat = targetParsed ? targetParsed.format : preferredFormat;
       const targetMime = targetFormat === 'opus' ? 'audio/opus' : 'audio/mpeg';
-      const skipCorsPreflight = targetUrl.includes('audio-cdn.tarteel.ai');
 
       for (let attempt = 1; attempt <= 2; attempt++) {
         if (signal.aborted) return { ok: false, aborted: true, bytes: 0 };
@@ -909,39 +917,41 @@
 
         try {
           let corsSucceeded = false;
-          if (!skipCorsPreflight) {
-            try {
-              const res = await fetch(targetUrl, { mode: 'cors', cache: 'no-store', signal: attemptController.signal });
-              if (res && res.ok && res.body && typeof res.body.getReader === 'function') {
-                const totalBytes = parseInt(res.headers.get('content-length') || '0', 10) || 0;
-                const reader = res.body.getReader();
-                const chunks = [];
-                let receivedBytes = 0;
-                let lastEmit = 0;
+          try {
+            const res = await fetch(targetUrl, { mode: 'cors', cache: 'no-store', signal: attemptController.signal });
+            if (res && res.ok && res.body && typeof res.body.getReader === 'function') {
+              const totalBytes = parseInt(res.headers.get('content-length') || '0', 10) || 0;
+              if (onByteProgress && totalBytes > 0) {
+                onByteProgress({ receivedBytes: 0, totalBytes, percent: 0 });
+              }
+              const reader = res.body.getReader();
+              const chunks = [];
+              let receivedBytes = 0;
+              let lastEmit = 0;
 
-                while (true) {
-                  if (signal.aborted) {
-                    try { await reader.cancel(); } catch (e) {}
-                    clearTimeout(stallTimer);
-                    signal.removeEventListener('abort', onParentAbort);
-                    return { ok: false, aborted: true, bytes: 0 };
-                  }
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  if (value && value.byteLength) {
-                    chunks.push(value);
-                    receivedBytes += value.byteLength;
-                    clearTimeout(stallTimer);
-                    stallTimer = setTimeout(() => attemptController.abort(), 30000);
+              while (true) {
+                if (signal.aborted) {
+                  try { await reader.cancel(); } catch (e) {}
+                  clearTimeout(stallTimer);
+                  signal.removeEventListener('abort', onParentAbort);
+                  return { ok: false, aborted: true, bytes: 0 };
+                }
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value && value.byteLength) {
+                  chunks.push(value);
+                  receivedBytes += value.byteLength;
+                  clearTimeout(stallTimer);
+                  stallTimer = setTimeout(() => attemptController.abort(), 30000);
 
-                    const now = Date.now();
-                    const pct = totalBytes > 0 ? Math.min(99, Math.round((receivedBytes / totalBytes) * 100)) : 0;
-                    if (onByteProgress && now - lastEmit >= 110) {
-                      lastEmit = now;
-                      onByteProgress({ receivedBytes, totalBytes, percent: pct });
-                    }
+                  const now = Date.now();
+                  const pct = computeStreamPercent(receivedBytes, totalBytes);
+                  if (onByteProgress && now - lastEmit >= 110) {
+                    lastEmit = now;
+                    onByteProgress({ receivedBytes, totalBytes, percent: pct });
                   }
                 }
+              }
 
                 clearTimeout(stallTimer);
                 signal.removeEventListener('abort', onParentAbort);
@@ -985,12 +995,11 @@
                 return { ok: true, bytes: blob.size, format: targetFormat };
               }
               corsSucceeded = true;
-            } catch (corsErr) {
-              if (signal.aborted) {
-                clearTimeout(stallTimer);
-                signal.removeEventListener('abort', onParentAbort);
-                return { ok: false, aborted: true, bytes: 0 };
-              }
+          } catch (corsErr) {
+            if (signal.aborted) {
+              clearTimeout(stallTimer);
+              signal.removeEventListener('abort', onParentAbort);
+              return { ok: false, aborted: true, bytes: 0 };
             }
           }
 
@@ -1368,9 +1377,14 @@
 
   function emitLiveProgress(type, surahNum, force) {
     const now = Date.now();
+    const rowKey = makeTaskId(type, surahNum);
+    const lastRow = lastRowRenderTs.get(rowKey) || 0;
+    if (force || now - lastRow >= 110) {
+      lastRowRenderTs.set(rowKey, now);
+      patchSurahRow(type, surahNum);
+    }
     if (!force && now - lastLiveRenderTs < 120) return;
     lastLiveRenderTs = now;
-    patchSurahRow(type, surahNum);
     renderOverviewAndActiveBar(false);
     patchTabActionButtons();
   }
@@ -1829,42 +1843,45 @@
       if (type === 'ayah') {
         if (rowState.totalBytes === 0 && rowState.percent === 0) {
           const est = formatAudioBytesBn(estimateSurahFallbackBytes(surahMeta), true);
-          return `<span class="dl-meta-downloading tabular-nums">ডাউনলোড হচ্ছে… (~${est})</span>`;
+          return `<span class="dl-meta-downloading tabular-nums">~${est}…</span>`;
         }
         const sizePart =
           rowState.totalBytes > 0
-            ? ` · ${formatAudioBytesBn(rowState.bytes, true)} / ${formatAudioBytesBn(rowState.totalBytes, true)}`
+            ? ` · ${formatAudioBytesBn(rowState.bytes, true)}/${formatAudioBytesBn(rowState.totalBytes, true)}`
             : rowState.bytes > 0
               ? ` · ${formatAudioBytesBn(rowState.bytes, true)}`
               : '';
-        return `<span class="dl-meta-downloading tabular-nums">ডাউনলোড হচ্ছে · ${toBn(rowState.percent)}%${sizePart}</span>`;
+        return `<span class="dl-meta-downloading tabular-nums">${toBn(rowState.percent)}%${sizePart}</span>`;
       }
       const sizePart = rowState.bytes > 0 ? ` · ${formatAudioBytesBn(rowState.bytes, true)}` : '';
       return `<span class="dl-meta-downloading tabular-nums">${toBn(rowState.doneUnits)}/${toBn(rowState.totalUnits)} শব্দ · ${toBn(rowState.percent)}%${sizePart}</span>`;
     }
 
     if (rowState.status === 'queued') {
-      const posText = rowState.queuePosition > 0 ? ` (#${toBn(rowState.queuePosition)})` : '';
-      return `<span class="dl-meta-queued">অপেক্ষমাণ${posText} · ট্যাপ করলে বাদ যাবে</span>`;
+      const posText = rowState.queuePosition > 0 ? ` #${toBn(rowState.queuePosition)}` : '';
+      return `<span class="dl-meta-queued tabular-nums">অপেক্ষমাণ${posText}</span>`;
     }
 
     if (rowState.status === 'completed') {
-      const sizeText = rowState.bytes > 0 ? ` · ${formatAudioBytesBn(rowState.bytes, true)}` : '';
-      const wordsText = type === 'word' ? ` · ${toBn(totalWords)}/${toBn(totalWords)} শব্দ` : '';
-      return `<span class="dl-meta-completed"><span class="dl-check-inline" aria-hidden="true">${icons.checkCircle || ''}</span><span>ডাউনলোড সম্পন্ন${wordsText}${sizeText}</span></span>`;
+      const sizeVal = rowState.bytes > 0 ? formatAudioBytesBn(rowState.bytes, true) : '';
+      if (type === 'word') {
+        const sizeSuffix = sizeVal ? ` · ${sizeVal}` : '';
+        return `<span class="dl-meta-completed tabular-nums"><span class="dl-check-inline" aria-hidden="true">${icons.checkCircle || ''}</span><span>${toBn(totalWords)}/${toBn(totalWords)} শব্দ${sizeSuffix}</span></span>`;
+      }
+      return `<span class="dl-meta-completed tabular-nums"><span class="dl-check-inline" aria-hidden="true">${icons.checkCircle || ''}</span>${sizeVal ? `<span>${sizeVal}</span>` : ''}</span>`;
     }
 
     if (rowState.status === 'partial') {
       const sizeText = rowState.bytes > 0 ? ` · ${formatAudioBytesBn(rowState.bytes, true)}` : '';
-      return `<span class="dl-meta-partial tabular-nums">আংশিক · ${toBn(rowState.doneUnits)}/${toBn(rowState.totalUnits)} শব্দ${sizeText}</span>`;
+      return `<span class="dl-meta-partial tabular-nums">${toBn(rowState.doneUnits)}/${toBn(rowState.totalUnits)} শব্দ${sizeText}</span>`;
     }
 
     // Idle
     if (type === 'ayah') {
       const est = formatAudioBytesBn(estimateSurahFallbackBytes(surahMeta), true);
-      return `<span class="dl-meta-idle">ডাউনলোড বাকি · ~${est}</span>`;
+      return `<span class="dl-meta-idle tabular-nums">~${est}</span>`;
     }
-    return `<span class="dl-meta-idle tabular-nums">${toBn(totalWords)}টি শব্দ · ডাউনলোড বাকি</span>`;
+    return `<span class="dl-meta-idle tabular-nums">${toBn(totalWords)} শব্দ</span>`;
   }
 
   function buildSurahRowElement(type, surahMeta) {
@@ -2282,6 +2299,7 @@
     getSurahAudioCandidateUrls,
     pickOfflineSurahPlaybackUrl,
     estimateSurahFallbackBytes,
+    computeStreamPercent,
     makeTaskId,
     getParallelTaskLimit,
     canStartTaskType,

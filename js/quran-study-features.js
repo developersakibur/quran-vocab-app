@@ -783,52 +783,55 @@
     const draw = () => {
       const cycle = getDailyGoalCycleState();
       const selectedPreset = cycle.pendingTarget || cycle.activeTarget || cycle.suggestedTarget || 10;
+      const targetVal = Math.max(1, Number(cycle.activeTarget || selectedPreset) || 10);
+      const doneVal = cycle.status === 'active' || cycle.status === 'expired' ? Math.max(0, Number(cycle.completedCount) || 0) : 0;
+      const pct = Math.min(100, Math.round((doneVal / targetVal) * 100));
 
-      let statusText = 'এখনো কোনো ২৪ ঘণ্টার লক্ষ্য চালু নেই। অনুশীলন পেজ বা নিচ থেকে শুরু করুন।';
+      let statusText = '২৪ ঘণ্টার লক্ষ্য এখনো চালু হয়নি';
       if (cycle.status === 'active') {
         const timeLeft = formatRemainingGoalTimeBn(cycle.remainingMs);
         statusText = cycle.achieved
-          ? `চলমান লক্ষ্য পূরণ হয়েছে (${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ · ${timeLeft})`
-          : `চলমান লক্ষ্য: ${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ সম্পন্ন · ${timeLeft}`;
+          ? `${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ পূরণ · ${timeLeft}`
+          : `${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ · ${timeLeft}`;
       } else if (cycle.status === 'expired') {
-        statusText = `আগের ২৪ ঘণ্টার চক্র শেষ হয়েছে (${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ)।`;
+        statusText = `গত চক্র শেষ: ${toBn(cycle.completedCount)}/${toBn(cycle.activeTarget)} শব্দ`;
       }
 
-      const pendingNote = cycle.status === 'active'
-        ? (cycle.pendingTarget
-            ? `নতুন লক্ষ্য (${toBn(cycle.pendingTarget)} শব্দ) বর্তমান ২৪ ঘণ্টা শেষ হলে পরবর্তী চক্র থেকে কার্যকর হবে।`
-            : 'এখান থেকে লক্ষ্য পরিবর্তন করলে তা বর্তমান ২৪ ঘণ্টা শেষ হওয়ার পরের চক্র থেকে কার্যকর হবে।')
-        : 'পছন্দের লক্ষ্য বেছে রাখুন — পরবর্তী ২৪ ঘণ্টার চক্রে এটি কার্যকর হবে।';
+      const pendingNote = cycle.status === 'active' && cycle.pendingTarget && cycle.pendingTarget !== cycle.activeTarget
+        ? `পরবর্তী চক্র থেকে ${toBn(cycle.pendingTarget)} শব্দ কার্যকর হবে`
+        : '';
 
       mountEl.innerHTML = `
-        <section class="account-daily-goal-card" aria-label="দৈনিক লক্ষ্য সেটিংস">
-          <div class="account-daily-goal-head">
-            <div class="account-daily-goal-title-row">
-              <span class="account-daily-goal-icon" aria-hidden="true">${targetIcon}</span>
-              <div>
-                <h3>দৈনিক লক্ষ্য</h3>
-                <p class="account-daily-goal-status tabular-nums">${escapeHtml(statusText)}</p>
-              </div>
+        <section class="account-daily-goal-card acct-goal-strip" aria-label="দৈনিক লক্ষ্য সেটিংস">
+          <div class="acct-goal-top">
+            <div class="acct-goal-title">
+              <span class="acct-goal-icon" aria-hidden="true">${targetIcon}</span>
+              <span>দৈনিক লক্ষ্য</span>
             </div>
-            ${cycle.locked ? `<span class="account-daily-goal-lock-badge"><span class="icon">${lockIcon}</span>লক</span>` : ''}
+            <div class="acct-goal-status-wrap">
+              <span class="acct-goal-status tabular-nums">${escapeHtml(statusText)}</span>
+              ${cycle.locked ? `<span class="acct-goal-lock" title="চলমান ২৪ ঘণ্টার লক্ষ্য লক করা"><span class="icon">${lockIcon}</span>লক</span>` : ''}
+            </div>
           </div>
 
-          <div class="account-daily-goal-presets" role="group" aria-label="দৈনিক শব্দের লক্ষ্য নির্বাচন">
-            ${DAILY_GOAL_PRESETS.map((n) => `
-              <button type="button" class="account-goal-preset-btn ${selectedPreset === n ? 'active' : ''}" data-account-goal="${n}" aria-pressed="${selectedPreset === n}">
-                <strong class="tabular-nums">${toBn(n)}</strong>
-                <span>শব্দ</span>
+          <div class="acct-goal-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="দৈনিক লক্ষ্যের অগ্রগতি">
+            <div class="acct-goal-progress-fill ${cycle.achieved ? 'is-done' : ''}" style="width:${pct}%"></div>
+          </div>
+
+          <div class="acct-goal-controls">
+            <div class="acct-goal-presets" role="group" aria-label="দৈনিক শব্দের লক্ষ্য নির্বাচন">
+              ${DAILY_GOAL_PRESETS.map((n) => `
+                <button type="button" class="account-goal-preset-btn ${selectedPreset === n ? 'active' : ''}" data-account-goal="${n}" aria-pressed="${selectedPreset === n}">
+                  <span class="tabular-nums">${toBn(n)}</span>
+                </button>
+              `).join('')}
+            </div>
+            ${!cycle.locked ? `
+              <button type="button" class="acct-goal-start-btn" id="btn-account-start-goal">
+                ${toBn(selectedPreset)} শব্দ শুরু
               </button>
-            `).join('')}
+            ` : (pendingNote ? `<span class="acct-goal-pending">${escapeHtml(pendingNote)}</span>` : '')}
           </div>
-
-          <div class="account-daily-goal-note">${escapeHtml(pendingNote)}</div>
-
-          ${!cycle.locked ? `
-            <button type="button" class="btn-primary account-daily-goal-start-btn" id="btn-account-start-goal">
-              এখনই ${toBn(selectedPreset)} শব্দের ২৪ ঘণ্টার লক্ষ্য চালু করুন
-            </button>
-          ` : ''}
         </section>
       `;
 

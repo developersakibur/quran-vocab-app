@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=67">
+  <link rel="stylesheet" href="css/style.css?v=73">
 </head>
 <body>
 
@@ -322,59 +322,35 @@
        VIEW 1: LEVEL 1 - SURAH DIRECTORY (সূরা তালিকা)
        ============================================================ -->
   <main class="app-view active" id="view-surahs">
-    <!-- Search Bar with Search Icon, Clear Button & Global Word Search Shortcut -->
+    <!-- Unified Search Bar (Surah, Ayah Jump & Inline Global Word Search) -->
     <div class="search-box-wrap">
       <div class="search-box-inner">
         <span class="search-box-icon" id="search-icon-slot"></span>
-        <input type="text" class="search-box" id="search-box" placeholder="সূরা খুঁজুন বা আয়াত (২:২৫৫) লিখুন…" autocomplete="off" aria-label="সূরা খুঁজুন বা আয়াত নম্বরে যান">
+        <input type="text" class="search-box" id="search-box" placeholder="সূরা, শব্দ বা আয়াত (২:২৫৫) খুঁজুন…" autocomplete="off" aria-label="সূরা, শব্দ খুঁজুন বা আয়াত নম্বরে যান">
+        <button type="button" class="search-inline-word-btn" id="btn-open-global-search" aria-label="সম্পূর্ণ কুরআনের শব্দ ও অর্থ সার্চ খুলুন" title="শব্দ ও অর্থ সার্চ">
+          <span>শব্দ সার্চ</span>
+        </button>
         <button type="button" class="search-clear-btn" id="search-clear-btn" style="display:none" aria-label="অনুসন্ধান মুছুন">
           <span class="icon" id="search-clear-icon"></span>
         </button>
       </div>
     </div>
 
-    <!-- Dynamic Quick-Jump (e.g. 2:255) & Global Search Shortcut Mount -->
+    <!-- Dynamic Quick-Jump (e.g. 2:255) & Global Word Search Prompt Mount -->
     <div id="surah-quick-jump-mount"></div>
 
-    <!-- Live Quran Understanding % & Daily Goal Compact Strip -->
-    <div id="surah-coverage-strip-mount"></div>
-
-    <!-- Directory Mode Switcher: Surah (114) | Juz / Para (30) + Global Word Search -->
+    <!-- Compact 3-Way Directory Switcher: Surah | Juz / Para | Topics -->
     <div class="directory-switcher-row">
-      <div class="directory-mode-tabs" role="tablist" aria-label="সূরা বা পারা তালিকা নির্বাচন">
+      <div class="directory-mode-tabs directory-mode-tabs-3" role="tablist" aria-label="সূরা, পারা বা বিষয় তালিকা নির্বাচন">
         <button type="button" class="dir-mode-tab active" id="dir-tab-surah" data-dir-mode="surah" role="tab" aria-selected="true" aria-label="সূরা তালিকা (১১৪টি)">
           সূরা
         </button>
         <button type="button" class="dir-mode-tab" id="dir-tab-juz" data-dir-mode="juz" role="tab" aria-selected="false" aria-label="পারা বা জুজ তালিকা (৩০টি)">
           পারা
         </button>
-      </div>
-      <div class="dir-quick-actions">
-        <button type="button" class="dir-global-search-btn dir-topics-btn" id="btn-open-topics" aria-label="বিষয়ভিত্তিক কুরআনের আয়াত খুলুন">
-          <span class="icon" id="icon-dir-topics"></span>
-          <span>বিষয়</span>
+        <button type="button" class="dir-mode-tab" id="btn-open-topics" role="tab" aria-selected="false" aria-label="বিষয়ভিত্তিক কুরআনের আয়াত খুলুন">
+          বিষয়
         </button>
-        <button type="button" class="dir-global-search-btn" id="btn-open-global-search" aria-label="গ্লোবাল শব্দ ও অর্থ সার্চ খুলুন">
-          <span class="icon" id="icon-dir-word-search"></span>
-          <span>শব্দ সার্চ</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Surah Directory Summary Stats Bar -->
-    <div class="surah-summary-bar" id="surah-summary-bar">
-      <div class="surah-summary-counts">
-        <span>১১৪টি সূরা</span>
-        <span>•</span>
-        <span class="summary-rev-badge" title="মাক্কী সূরা" aria-label="৮৬টি মাক্কী সূরা">
-          <span class="icon-inline-rev makki" id="icon-summary-makki"></span>
-          <span>৮৬</span>
-        </span>
-        <span>•</span>
-        <span class="summary-rev-badge" title="মাদানী সূরা" aria-label="২৮টি মাদানী সূরা">
-          <span class="icon-inline-rev madani" id="icon-summary-madani"></span>
-          <span>২৮</span>
-        </span>
       </div>
     </div>
 
@@ -623,19 +599,19 @@
   <script src="js/db/quran-db.js?v=63"></script>
   <script src="js/storage/storage-manager.js?v=35"></script>
   <script src="js/reading-history.js?v=45"></script>
-  <script src="js/progress-chart.js?v=44"></script>
+  <script src="js/progress-chart.js?v=71"></script>
   <script src="js/mcq-frequency-groups.js?v=47"></script>
   <script src="js/ayah-quiz-roadmap.js?v=45"></script>
-  <script src="js/audio-download-manager.js?v=67"></script>
+  <script src="js/audio-download-manager.js?v=73"></script>
   <script charset="UTF-8" src="js/word-share-card.js?v=49"></script>
   <script charset="UTF-8" src="js/tajweed-engine.js?v=64"></script>
   <script charset="UTF-8" src="js/topics-view.js?v=68"></script>
   <script charset="UTF-8" src="js/bookmark-folders.js?v=58"></script>
-  <script charset="UTF-8" src="js/quran-study-features.js?v=55"></script>
+  <script charset="UTF-8" src="js/quran-study-features.js?v=71"></script>
   <script charset="UTF-8" src="js/reading-layout.js?v=66"></script>
   <script charset="UTF-8" src="js/quran-editions.js?v=68"></script>
   <script charset="UTF-8" src="js/tafsir-reader.js?v=68"></script>
-  <script charset="UTF-8" src="js/app.js?v=68"></script>
+  <script charset="UTF-8" src="js/app.js?v=73"></script>
 
   <script>
     // Initialize UI Icons safely (100% solid SVG icons, zero text/emoji icons)

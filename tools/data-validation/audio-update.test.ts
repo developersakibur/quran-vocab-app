@@ -138,3 +138,13 @@ test('estimateSurahFallbackBytes and reconcileManifestWithCacheScan accurately r
   assert.equal(res.manifest.surahAudio[112].bytes, 119778);
   assert.equal(res.manifest.surahAudio[112].format, 'opus');
 });
+
+test('computeStreamPercent computes accurate live download percentages and guards edge cases', () => {
+  assert.equal(Core.computeStreamPercent(0, 474713), 0);
+  assert.equal(Core.computeStreamPercent(237356, 474713), 50);
+  assert.equal(Core.computeStreamPercent(474713, 474713), 99);
+  assert.equal(Core.computeStreamPercent(500000, 474713), 99);
+  assert.equal(Core.computeStreamPercent(1024, 0), 0);
+  assert.equal(Core.computeStreamPercent(-10, 474713), 0);
+  assert.equal(Core.computeStreamPercent(NaN, NaN), 0);
+});

@@ -1789,6 +1789,7 @@
     passwordRecoveryMode: false,
     passwordRecoveryEmail: '',
     accountAuthNotice: '',
+    accountDashboardTab: 'history', // 'history' | 'chart' | 'streak'
     historyActivityFilter: 'all', // 'all' | 'read' | 'listen'
     historyRangeFilter: '30d', // '7d' | '30d' | 'all'
     learnedQuery: '',
@@ -2211,21 +2212,10 @@
       if (loadingStage) loadingStage.style.display = 'none';
     }
 
-    // Mount compact Live Quran Coverage % & Daily Goal strip
-    const covMount = document.getElementById('surah-coverage-strip-mount');
-    if (covMount && window.QuranStudyFeatures && typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget === 'function') {
-      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(covMount, {
-        compact: true,
-        onClick: () => navigateTo('practice'),
-        onLoginClick: () => navigateTo('account')
-      });
-    }
-
     function syncDirectoryModeUI() {
       const isJuz = state.directoryMode === 'juz';
       const tabSurah = document.getElementById('dir-tab-surah');
       const tabJuz = document.getElementById('dir-tab-juz');
-      const summaryBar = document.getElementById('surah-summary-bar');
       const filterBar = document.getElementById('surah-filter-bar');
       const juzListEl = document.getElementById('juz-list');
       const noResults = document.getElementById('no-results');
@@ -2238,7 +2228,6 @@
         tabJuz.classList.toggle('active', isJuz);
         tabJuz.setAttribute('aria-selected', isJuz ? 'true' : 'false');
       }
-      if (summaryBar) summaryBar.style.display = isJuz ? 'none' : '';
       if (filterBar) filterBar.style.display = isJuz ? 'none' : '';
 
       if (isJuz) {
@@ -2312,14 +2301,19 @@
 
       const searchInput = document.getElementById('search-box');
       const clearBtn = document.getElementById('search-clear-btn');
+      const inlineWordBtn = document.getElementById('btn-open-global-search');
       const resetBtn = document.getElementById('empty-reset-btn');
 
+      function syncSearchInlineActions(hasQuery) {
+        if (clearBtn) clearBtn.style.display = hasQuery ? 'flex' : 'none';
+        if (inlineWordBtn) inlineWordBtn.style.display = hasQuery ? 'none' : 'inline-flex';
+      }
+
       if (searchInput) {
+        syncSearchInlineActions(Boolean(searchInput.value.trim()));
         searchInput.oninput = (e) => {
           state.surahQuery = e.target.value.trim().toLowerCase();
-          if (clearBtn) {
-            clearBtn.style.display = state.surahQuery ? 'flex' : 'none';
-          }
+          syncSearchInlineActions(Boolean(state.surahQuery));
           if (state.directoryMode === 'juz' && state.surahQuery) {
             state.directoryMode = 'surah';
             syncDirectoryModeUI();
@@ -2328,12 +2322,20 @@
           applySurahFilters();
         };
         searchInput.onkeydown = (e) => {
-          if (e.key === 'Enter' && window.QuranStudyFeatures) {
-            const totals = new Map(state.allSurahs.map((s) => [s.surah, s.total_ayahs]));
-            const jump = window.QuranStudyFeatures.parseSurahAyahJump(searchInput.value, totals);
-            if (jump) {
+          if (e.key === 'Enter') {
+            const rawVal = searchInput.value.trim();
+            if (window.QuranStudyFeatures) {
+              const totals = new Map(state.allSurahs.map((s) => [s.surah, s.total_ayahs]));
+              const jump = window.QuranStudyFeatures.parseSurahAyahJump(rawVal, totals);
+              if (jump) {
+                e.preventDefault();
+                navigateTo('ayahs', { surah: jump.surah, scrollToAyah: jump.ayah });
+                return;
+              }
+            }
+            if (rawVal.length >= 2) {
               e.preventDefault();
-              navigateTo('ayahs', { surah: jump.surah, scrollToAyah: jump.ayah });
+              navigateTo('search', { query: rawVal });
             }
           }
         };
@@ -2343,7 +2345,7 @@
         clearBtn.onclick = () => {
           searchInput.value = '';
           state.surahQuery = '';
-          clearBtn.style.display = 'none';
+          syncSearchInlineActions(false);
           searchInput.focus();
           applySurahFilters();
         };
@@ -2353,7 +2355,7 @@
         resetBtn.onclick = () => {
           searchInput.value = '';
           state.surahQuery = '';
-          if (clearBtn) clearBtn.style.display = 'none';
+          syncSearchInlineActions(false);
           state.surahFilter = 'all';
           filterChips.forEach((c) => {
             c.classList.toggle('active', c.getAttribute('data-filter') === 'all');
@@ -5825,73 +5827,77 @@
       || user.name
       || (user.email ? user.email.split('@')[0] : 'কুরআন শিক্ষার্থী');
     const displayEmail = user.email || 'সংযুক্ত ইমেইল';
+    const activeDashTab = ['history', 'chart', 'streak'].includes(state.accountDashboardTab)
+      ? state.accountDashboardTab
+      : 'history';
 
     container.innerHTML = `
-      <div class="account-profile-card">
-        <div class="account-profile-header">
-          <div class="account-profile-avatar">
-            <span class="icon">${Icons.user}</span>
-          </div>
-          <div class="account-profile-meta">
-            <div class="account-profile-badge">
-              <span class="icon">${Icons.check}</span>
-              <span>সক্রিয় একাউন্ট</span>
+      <div class="acct-dashboard">
+        <div class="acct-header-bar">
+          <div class="acct-profile-inline">
+            <div class="acct-avatar" aria-hidden="true">
+              <span class="icon">${Icons.user}</span>
             </div>
-            <h2 class="account-profile-name">${safeEsc(displayName)}</h2>
-            <div class="account-profile-email">${safeEsc(displayEmail)}</div>
+            <div class="acct-profile-text">
+              <h2 class="acct-name">${safeEsc(displayName)}</h2>
+              <div class="acct-meta">${safeEsc(displayEmail)} · সক্রিয়</div>
+            </div>
+          </div>
+          <div class="acct-header-actions">
+            <button type="button" id="account-sync-now-btn" class="acct-icon-btn" title="ক্লাউড সিঙ্ক করুন">
+              <span class="icon">${Icons.cloud}</span>
+              <span>সিঙ্ক</span>
+            </button>
+            <button type="button" id="account-logout-btn" class="acct-icon-btn is-danger" title="লগআউট">
+              <span class="icon">${Icons.xCircle}</span>
+              <span>লগআউট</span>
+            </button>
           </div>
         </div>
 
-        <div class="account-profile-actions">
-          <button type="button" id="account-sync-now-btn" class="btn-secondary" style="display:inline-flex;align-items:center;justify-content:center;gap:6px">
-            <span class="icon">${Icons.cloud}</span>
-            <span>সিঙ্ক করুন</span>
+        <div class="acct-kpi-strip" role="region" aria-label="ব্যক্তিগত পরিসংখ্যান">
+          <button type="button" class="acct-kpi-cell" data-acct-jump="learned" title="শেখা শব্দ দেখুন">
+            <span class="acct-kpi-val tabular-nums">${toBnNumber(stats.totalWordsLearned || 0)}</span>
+            <span class="acct-kpi-lbl">শেখা</span>
           </button>
-          <button type="button" id="account-logout-btn" class="btn-secondary" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--color-danger)">
-            <span class="icon">${Icons.xCircle}</span>
-            <span>লগআউট</span>
+          <button type="button" class="acct-kpi-cell" data-acct-jump="learned" title="মাস্টারড শব্দ দেখুন">
+            <span class="acct-kpi-val tabular-nums is-accent">${toBnNumber(stats.totalWordsMastered || 0)}</span>
+            <span class="acct-kpi-lbl">মাস্টারড</span>
           </button>
+          <button type="button" class="acct-kpi-cell" data-acct-tab-jump="streak" title="স্ট্রিক ক্যালেন্ডার দেখুন">
+            <span class="acct-kpi-val tabular-nums is-accent">${toBnNumber(stats.currentStreakDays || 0)} দিন</span>
+            <span class="acct-kpi-lbl">স্ট্রিক</span>
+          </button>
+          <button type="button" class="acct-kpi-cell" data-acct-jump="bookmarks" title="সংরক্ষিত শব্দ দেখুন">
+            <span class="acct-kpi-val tabular-nums">${toBnNumber((bookmarks || []).length)}</span>
+            <span class="acct-kpi-lbl">বুকমার্ক</span>
+          </button>
+          <button type="button" class="acct-kpi-cell" data-acct-jump="practice" title="দুর্বল শব্দ অনুশীলন করুন">
+            <span class="acct-kpi-val tabular-nums">${toBnNumber((weakList || []).length)}</span>
+            <span class="acct-kpi-lbl">দুর্বল</span>
+          </button>
+        </div>
+
+        <!-- Compact Daily Goal Strip -->
+        <div id="account-daily-goal-mount"></div>
+
+        <!-- Unified Workspace Tabs -->
+        <div class="acct-workspace-tabs" role="tablist" aria-label="ড্যাশবোর্ড বিভাগ">
+          <button type="button" class="acct-ws-tab ${activeDashTab === 'history' ? 'active' : ''}" data-acct-tab="history" role="tab" aria-selected="${activeDashTab === 'history'}">হিস্ট্রি</button>
+          <button type="button" class="acct-ws-tab ${activeDashTab === 'chart' ? 'active' : ''}" data-acct-tab="chart" role="tab" aria-selected="${activeDashTab === 'chart'}">অগ্রগতি চার্ট</button>
+          <button type="button" class="acct-ws-tab ${activeDashTab === 'streak' ? 'active' : ''}" data-acct-tab="streak" role="tab" aria-selected="${activeDashTab === 'streak'}">স্ট্রিক ক্যালেন্ডার</button>
+        </div>
+
+        <div class="acct-workspace-panel" data-acct-panel="history" style="display:${activeDashTab === 'history' ? 'block' : 'none'}">
+          <div id="account-reading-history-mount"></div>
+        </div>
+        <div class="acct-workspace-panel" data-acct-panel="chart" style="display:${activeDashTab === 'chart' ? 'block' : 'none'}">
+          <div id="account-progress-chart-mount"></div>
+        </div>
+        <div class="acct-workspace-panel" data-acct-panel="streak" style="display:${activeDashTab === 'streak' ? 'block' : 'none'}">
+          <div id="account-streak-calendar-mount"></div>
         </div>
       </div>
-
-      <div class="practice-stats-card">
-        <div style="font-size:0.75rem;opacity:0.88">শিক্ষার অগ্রগতি</div>
-        <div style="font-size:1.02rem;font-weight:700;margin-top:2px">ব্যক্তিগত পরিসংখ্যান</div>
-        <div class="account-stats-grid">
-          <div class="account-stat-box">
-            <div class="stat-box-val">${toBnNumber(stats.totalWordsLearned || 0)}</div>
-            <div class="stat-box-lbl">শেখা শব্দ</div>
-          </div>
-          <div class="account-stat-box">
-            <div class="stat-box-val">${toBnNumber(stats.totalWordsMastered || 0)}</div>
-            <div class="stat-box-lbl">মাস্টারড শব্দ</div>
-          </div>
-          <div class="account-stat-box">
-            <div class="stat-box-val">${toBnNumber(stats.currentStreakDays || 0)} দিন</div>
-            <div class="stat-box-lbl">ধারাবাহিক স্ট্রিক</div>
-          </div>
-          <div class="account-stat-box">
-            <div class="stat-box-val">${toBnNumber((bookmarks || []).length)}</div>
-            <div class="stat-box-lbl">সংরক্ষিত শব্দ</div>
-          </div>
-          <div class="account-stat-box">
-            <div class="stat-box-val">${toBnNumber((weakList || []).length)}</div>
-            <div class="stat-box-lbl">দুর্বল শব্দ</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 24-Hour Daily Goal Settings inside Account Dashboard -->
-      <div id="account-daily-goal-mount"></div>
-
-      <!-- Daily Streak Calendar inside Account Dashboard -->
-      <div id="account-streak-calendar-mount"></div>
-
-      <!-- 30-Day Progress Chart inside Account Dashboard -->
-      <div id="account-progress-chart-mount"></div>
-
-      <!-- Reading & Listening History + Daily Study Time at the bottom of Account Dashboard -->
-      <div id="account-reading-history-mount"></div>
     `;
 
     const dailyGoalMount = container.querySelector('#account-daily-goal-mount');
@@ -5904,19 +5910,51 @@
     }
 
     const streakMount = container.querySelector('#account-streak-calendar-mount');
-    if (streakMount) {
-      renderDailyStreakCalendar(streakMount, practiceHistory || {}, stats.currentStreakDays || 0);
-    }
-
     const chartMount = container.querySelector('#account-progress-chart-mount');
-    if (chartMount && window.ProgressChart) {
-      window.ProgressChart.render(chartMount);
-    }
-
     const historyMount = container.querySelector('#account-reading-history-mount');
-    if (historyMount) {
-      renderReadingHistorySection(historyMount, { isSignedIn: true });
-    }
+    const renderedTabs = new Set();
+
+    const mountTabContent = (tabKey) => {
+      if (tabKey === 'history' && historyMount && !renderedTabs.has('history')) {
+        renderedTabs.add('history');
+        renderReadingHistorySection(historyMount, { isSignedIn: true });
+      } else if (tabKey === 'chart' && chartMount && window.ProgressChart && !renderedTabs.has('chart')) {
+        renderedTabs.add('chart');
+        window.ProgressChart.render(chartMount);
+      } else if (tabKey === 'streak' && streakMount && !renderedTabs.has('streak')) {
+        renderedTabs.add('streak');
+        renderDailyStreakCalendar(streakMount, practiceHistory || {}, stats.currentStreakDays || 0);
+      }
+    };
+
+    const switchDashTab = (tabKey) => {
+      const next = ['history', 'chart', 'streak'].includes(tabKey) ? tabKey : 'history';
+      state.accountDashboardTab = next;
+      container.querySelectorAll('[data-acct-tab]').forEach((btn) => {
+        const isAct = btn.getAttribute('data-acct-tab') === next;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+      container.querySelectorAll('[data-acct-panel]').forEach((panel) => {
+        panel.style.display = panel.getAttribute('data-acct-panel') === next ? 'block' : 'none';
+      });
+      mountTabContent(next);
+    };
+
+    mountTabContent(activeDashTab);
+
+    container.querySelectorAll('[data-acct-tab]').forEach((btn) => {
+      btn.onclick = () => switchDashTab(btn.getAttribute('data-acct-tab'));
+    });
+    container.querySelectorAll('[data-acct-tab-jump]').forEach((btn) => {
+      btn.onclick = () => switchDashTab(btn.getAttribute('data-acct-tab-jump'));
+    });
+    container.querySelectorAll('[data-acct-jump]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.getAttribute('data-acct-jump');
+        if (target && typeof navigateTo === 'function') navigateTo(target);
+      };
+    });
 
     const syncBtn = container.querySelector('#account-sync-now-btn');
     if (syncBtn) {
@@ -6096,45 +6134,40 @@
       : '';
 
     mountEl.innerHTML = `
-      <section class="rh-section-card" aria-label="পড়া ও শোনার হিস্ট্রি">
-        <div class="rh-section-head">
-          <div>
-            <h3 class="rh-section-title">পড়া ও শোনার হিস্ট্রি</h3>
-            <div class="rh-section-sub">${syncNote}</div>
-          </div>
-        </div>
-
-        <div class="rh-summary-grid" role="list" aria-label="দৈনিক ও মোট পড়ার সময়">
+      <section class="rh-section-card acct-panel-card" aria-label="পড়া ও শোনার হিস্ট্রি">
+        <div class="rh-summary-grid acct-hairline-metrics" role="list" aria-label="দৈনিক ও মোট পড়ার সময়">
           <div class="rh-summary-cell" role="listitem">
-            <div class="rh-summary-val" id="rh-stat-today-time">${window.ReadingHistory.formatDurationBn(summary.todaySeconds)}</div>
+            <div class="rh-summary-val tabular-nums" id="rh-stat-today-time">${window.ReadingHistory.formatCompactDurationBn(summary.todaySeconds)}</div>
             <div class="rh-summary-lbl">আজকের সময়</div>
           </div>
           <div class="rh-summary-cell" role="listitem">
-            <div class="rh-summary-val" id="rh-stat-total-time">${window.ReadingHistory.formatDurationBn(summary.totalSeconds)}</div>
+            <div class="rh-summary-val tabular-nums" id="rh-stat-total-time">${window.ReadingHistory.formatCompactDurationBn(summary.totalSeconds)}</div>
             <div class="rh-summary-lbl">মোট সময়</div>
           </div>
           <div class="rh-summary-cell" role="listitem">
-            <div class="rh-summary-val" id="rh-stat-today-read">${toBnNumber(summary.todayReadWords)}</div>
-            <div class="rh-summary-lbl">আজ পড়া শব্দ</div>
+            <div class="rh-summary-val tabular-nums" id="rh-stat-today-read">${toBnNumber(summary.todayReadWords)}</div>
+            <div class="rh-summary-lbl">আজ পড়া</div>
           </div>
           <div class="rh-summary-cell" role="listitem">
-            <div class="rh-summary-val" id="rh-stat-today-listen">${toBnNumber(summary.todayListenCount)}</div>
-            <div class="rh-summary-lbl">আজ শোনা অডিও</div>
+            <div class="rh-summary-val tabular-nums" id="rh-stat-today-listen">${toBnNumber(summary.todayListenCount)}</div>
+            <div class="rh-summary-lbl">আজ শোনা</div>
           </div>
         </div>
 
-        <div class="rh-controls-bar">
+        <div class="rh-controls-bar rh-controls-single-row">
           <div class="rh-seg-group" role="tablist" aria-label="হিস্ট্রি ধরন ফিল্টার">
             <button type="button" class="rh-seg-btn ${activityFilter === 'all' ? 'active' : ''}" data-rh-activity="all" role="tab" aria-selected="${activityFilter === 'all'}">সব</button>
             <button type="button" class="rh-seg-btn ${activityFilter === 'read' ? 'active' : ''}" data-rh-activity="read" role="tab" aria-selected="${activityFilter === 'read'}">পড়া</button>
             <button type="button" class="rh-seg-btn ${activityFilter === 'listen' ? 'active' : ''}" data-rh-activity="listen" role="tab" aria-selected="${activityFilter === 'listen'}">শোনা</button>
           </div>
           <div class="rh-range-group" role="group" aria-label="সময়সীমা ফিল্টার">
-            <button type="button" class="rh-range-btn ${rangeFilter === '7d' ? 'active' : ''}" data-rh-range="7d" aria-pressed="${rangeFilter === '7d'}">৭ দিন</button>
-            <button type="button" class="rh-range-btn ${rangeFilter === '30d' ? 'active' : ''}" data-rh-range="30d" aria-pressed="${rangeFilter === '30d'}">৩০ দিন</button>
+            <button type="button" class="rh-range-btn ${rangeFilter === '7d' ? 'active' : ''}" data-rh-range="7d" aria-pressed="${rangeFilter === '7d'}">৭ দি</button>
+            <button type="button" class="rh-range-btn ${rangeFilter === '30d' ? 'active' : ''}" data-rh-range="30d" aria-pressed="${rangeFilter === '30d'}">৩০ দি</button>
             <button type="button" class="rh-range-btn ${rangeFilter === 'all' ? 'active' : ''}" data-rh-range="all" aria-pressed="${rangeFilter === 'all'}">সব</button>
           </div>
         </div>
+
+        <div class="rh-sync-line">${syncNote}</div>
 
         <div class="rh-groups-wrap">
           ${listHtml}
@@ -6352,17 +6385,9 @@
       }
 
       mountEl.innerHTML = `
-        <section class="streak-calendar-card" id="daily-streak-calendar" aria-label="দৈনিক ধারাবাহিক স্ট্রিক ক্যালেন্ডার">
-          <div class="streak-cal-top">
-            <div class="streak-cal-title-group">
-              <div class="streak-cal-flame-badge">
-                <span class="icon">${Icons.flame}</span>
-              </div>
-              <div>
-                <h3 class="streak-cal-title">দৈনিক স্ট্রিক ক্যালেন্ডার</h3>
-                <p class="streak-cal-subtitle">প্রতিদিন ১টি অনুশীলনে দিনটি উজ্জ্বল থাকবে</p>
-              </div>
-            </div>
+        <section class="streak-calendar-card acct-panel-card" id="daily-streak-calendar" aria-label="দৈনিক ধারাবাহিক স্ট্রিক ক্যালেন্ডার">
+          <div class="streak-cal-top acct-streak-top">
+            <h3 class="streak-cal-title">দৈনিক স্ট্রিক</h3>
             <div class="streak-cal-nav">
               <button type="button" class="streak-cal-nav-btn" id="streak-cal-prev" aria-label="পূর্ববর্তী মাস" title="পূর্ববর্তী মাস">
                 <span class="icon">${Icons.arrowLeft}</span>
@@ -6374,18 +6399,18 @@
             </div>
           </div>
 
-          <div class="streak-cal-summary-row">
+          <div class="streak-cal-summary-row acct-hairline-metrics">
             <div class="streak-cal-stat-pill">
-              <strong id="streak-cal-current-val">${toBnNumber(effectiveCurrentStreak)} দিন</strong>
-              <span>চলমান স্ট্রিক</span>
+              <strong class="tabular-nums" id="streak-cal-current-val">${toBnNumber(effectiveCurrentStreak)} দিন</strong>
+              <span>চলমান</span>
             </div>
             <div class="streak-cal-stat-pill">
-              <strong id="streak-cal-longest-val">${toBnNumber(effectiveLongestStreak)} দিন</strong>
-              <span>সর্বোচ্চ স্ট্রিক</span>
+              <strong class="tabular-nums" id="streak-cal-longest-val">${toBnNumber(effectiveLongestStreak)} দিন</strong>
+              <span>সর্বোচ্চ</span>
             </div>
             <div class="streak-cal-stat-pill">
-              <strong id="streak-cal-month-count">${toBnNumber(practicedDaysInMonth)} দিন</strong>
-              <span>এই মাসে অনুশীলন</span>
+              <strong class="tabular-nums" id="streak-cal-month-count">${toBnNumber(practicedDaysInMonth)} দিন</strong>
+              <span>এই মাসে</span>
             </div>
           </div>
 
@@ -9031,7 +9056,7 @@
 
     // Live-refresh Reading & Listening History section when local history updates
     window.addEventListener('quran-reading-history-updated', () => {
-      if (state.currentView === 'account') {
+      if (state.currentView === 'account' && state.accountDashboardTab === 'history') {
         const mount = document.getElementById('account-reading-history-mount');
         if (mount) {
           const isSignedIn = Boolean(
@@ -9101,14 +9126,6 @@
 
   function refreshCoverageWidgets() {
     if (!window.QuranStudyFeatures || typeof window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget !== 'function') return;
-    const surahCovMount = document.getElementById('surah-coverage-strip-mount');
-    if (surahCovMount) {
-      window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(surahCovMount, {
-        compact: true,
-        onClick: () => navigateTo('practice'),
-        onLoginClick: () => navigateTo('account')
-      });
-    }
     const practiceCovMount = document.getElementById('practice-coverage-mount');
     if (practiceCovMount) {
       window.QuranStudyFeatures.renderCoverageAndDailyGoalWidget(practiceCovMount, {
